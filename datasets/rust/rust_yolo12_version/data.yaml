@@ -1,0 +1,13 @@
+train: ../train/images
+val: ../valid/images
+test: ../test/images
+
+nc: 1
+names: ['rust']
+
+roboflow:
+  workspace: 001-myf8k
+  project: rust-trysm
+  version: 3
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/001-myf8k/rust-trysm/dataset/3

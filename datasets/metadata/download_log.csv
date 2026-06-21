@@ -1,0 +1,16 @@
+timestamp,dataset_id,source_type,url,status,detail
+2026-06-21 21:29:23,roboflow_rust_search,roboflow,https://universe.roboflow.com/search?q=rust,metadata_only,No ROBOFLOW_API_KEY/ROBOFLOW_DATASETS set; recorded search URL only
+2026-06-21 21:29:43,corrosion_detection,kaggle,https://www.kaggle.com/datasets/bsurya27/corrosion-detection,success,saved to D:\GITHUB DATASETS\industrial-vision-datasets\datasets\corrosion\corrosion_detection
+2026-06-21 21:29:48,corrosion_detect_dataset,kaggle,https://www.kaggle.com/datasets/wednesday233/corrosion-detect-dataset,success,saved to D:\GITHUB DATASETS\industrial-vision-datasets\datasets\corrosion\corrosion_detect_dataset
+2026-06-21 21:29:52,rust_yolo12_version,kaggle,https://www.kaggle.com/datasets/mrifatrashid/rust-yolo12-version,success,saved to D:\GITHUB DATASETS\industrial-vision-datasets\datasets\rust\rust_yolo12_version
+2026-06-21 21:29:54,euvp_dataset,website,https://drive.google.com/drive/folders/1ZEql33CajGfHHzPe1vFxUFCMcP0YbZb3?usp=sharing,manual_required,Requires manual login/consent (Google Drive/Baidu/OneDrive)
+2026-06-21 21:29:54,uieb_dataset,website,https://drive.google.com/open?id=12W_kkblc2Vryb9zHQ6BfGQ_NKUfXYk13,manual_required,Requires manual login/consent (Google Drive/Baidu/OneDrive)
+2026-06-21 21:29:54,uieb_dataset,website,https://pan.baidu.com/s/1Oi-If64WV6C98LFC-w0blw,manual_required,Requires manual login/consent (Google Drive/Baidu/OneDrive)
+2026-06-21 21:29:54,uieb_dataset,website,https://drive.google.com/open?id=1cA-8CzajnVEL4feBRKdBxjEe6hwql6Z7,manual_required,Requires manual login/consent (Google Drive/Baidu/OneDrive)
+2026-06-21 21:29:54,uieb_dataset,website,https://pan.baidu.com/s/1eCUD_yvDxzwXgfm_C7oiJg,manual_required,Requires manual login/consent (Google Drive/Baidu/OneDrive)
+2026-06-21 21:29:54,uieb_dataset,website,https://drive.google.com/open?id=1Ew_r83nXzVk0hlkfuomWqsAIxuq6kaN4,manual_required,Requires manual login/consent (Google Drive/Baidu/OneDrive)
+2026-06-21 21:29:54,uieb_dataset,website,https://pan.baidu.com/s/1nujbTEC8mMPDmft_XUlpCg,manual_required,Requires manual login/consent (Google Drive/Baidu/OneDrive)
+2026-06-21 21:30:54,corrosion_bi3q3,huggingface,https://huggingface.co/datasets/LibreYOLO/corrosion-bi3q3,failed,The read operation timed out
+2026-06-21 23:45:50,lsui_dataset,kaggle,https://www.kaggle.com/datasets/noureldin199/lsui-large-scale-underwater-image-dataset,success,saved to D:\GITHUB DATASETS\industrial-vision-datasets\datasets\underwater_enhancement\lsui_dataset
+2026-06-21 23:46:18,rust_iron_dataset,kaggle,https://www.kaggle.com/datasets/benpepperpots/rust-iron-dataset,success,saved to D:\GITHUB DATASETS\industrial-vision-datasets\datasets\rust\rust_iron_dataset
+2026-06-22 00:50:00,corrosion_bi3q3,huggingface,https://huggingface.co/datasets/LibreYOLO/corrosion-bi3q3,success,D:\GITHUB DATASETS\industrial-vision-datasets\datasets\corrosion\corrosion_bi3q3

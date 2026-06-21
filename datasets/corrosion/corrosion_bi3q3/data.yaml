@@ -1,0 +1,15 @@
+names:
+- Slippage
+- corrosion
+- crack
+nc: 3
+path: .
+roboflow:
+  license: CC BY 4.0
+  project: corrosion-bi3q3
+  url: https://universe.roboflow.com/roboflow-100/corrosion-bi3q3/dataset/1
+  version: 1
+  workspace: roboflow-100
+test: test/images
+train: train/images
+val: valid/images

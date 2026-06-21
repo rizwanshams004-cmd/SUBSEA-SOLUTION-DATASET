@@ -1,0 +1,10 @@
+id,name,category,source_type,source_url,num_files,image_count,total_size_bytes,total_size_human,status
+rust_iron_dataset,Rust Iron Dataset,rust,kaggle,https://www.kaggle.com/datasets/benpepperpots/rust-iron-dataset,1454,1454,778860258,742.78 MB,downloaded
+rust_yolo12_version,Rust YOLO12 Version,rust,kaggle,https://www.kaggle.com/datasets/mrifatrashid/rust-yolo12-version,663,330,18897177,18.02 MB,downloaded
+roboflow_rust_search,Roboflow Universe - rust search,rust,roboflow,https://universe.roboflow.com/search?q=rust,0,0,0,0.00 B,not_downloaded
+corrosion_detect_dataset,Corrosion Detect Dataset,corrosion,kaggle,https://www.kaggle.com/datasets/wednesday233/corrosion-detect-dataset,525,268,8528062,8.13 MB,downloaded
+corrosion_detection,Corrosion Detection,corrosion,kaggle,https://www.kaggle.com/datasets/bsurya27/corrosion-detection,259,129,6328069,6.03 MB,downloaded
+corrosion_bi3q3,LibreYOLO Corrosion (bi3q3),corrosion,huggingface,https://huggingface.co/datasets/LibreYOLO/corrosion-bi3q3,4954,1249,67736069,64.60 MB,downloaded
+lsui_dataset,LSUI - Large Scale Underwater Image Dataset,underwater_enhancement,kaggle,https://www.kaggle.com/datasets/noureldin199/lsui-large-scale-underwater-image-dataset,8465,8465,498250603,475.17 MB,downloaded
+euvp_dataset,EUVP Dataset,underwater_enhancement,website,https://irvlab.cs.umn.edu/resources/euvp-dataset,0,0,0,0.00 B,not_downloaded
+uieb_dataset,UIEB Benchmark Dataset,underwater_enhancement,website,https://li-chongyi.github.io/proj_benchmark.html,0,0,0,0.00 B,not_downloaded

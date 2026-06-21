@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.part
+.env
+kaggle.json
+*.tmp
+**/.cache/huggingface/
