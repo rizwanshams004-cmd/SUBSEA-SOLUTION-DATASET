@@ -1,4 +1,4 @@
-# Industrial Vision Datasets
+# SUBSEA SOLUTIONS Datasets
 
 A consolidated, organized collection of public computer-vision datasets for
 **rust detection**, **corrosion detection**, and **underwater image
