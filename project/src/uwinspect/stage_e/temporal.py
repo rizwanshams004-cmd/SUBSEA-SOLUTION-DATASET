@@ -109,17 +109,22 @@ def _frames(path: Path, w: int, h: int, start: int, end: int):
 
 
 def evaluate_inspection(root: str | Path, reference_dir: Path | None = None, sift_gap: int = 5,
-                        sift_every: int = 10, progress=print) -> dict:
+                        sift_every: int = 10, max_frames: int | None = None, progress=print) -> dict:
     root = Path(root)
     src = read_json(root / "metadata" / "source.json")
     table = read_json(root / "clips" / "clips.json")
     v = src["video"]
     W, H = v["width"], v["height"]
-    refs = sorted(reference_dir.iterdir()) if reference_dir else None
+    # only real image files: the UVE-38K 'dive' reference folder contains a stray
+    # '0130.jpg.baiduyun.uploading.cfg' that would shift every pairing by one frame
+    refs = sorted(p for p in reference_dir.iterdir()
+                  if p.suffix.lower() in (".jpg", ".jpeg", ".png")) if reference_dir else None
     rows = []
     for clip in table["clips"]:
         cid = clip["clip_id"]
         cs, ce = clip["context_start_frame"], clip["context_end_frame"]
+        if max_frames:  # quick checks only
+            ce = min(ce, cs + max_frames)
         sel = read_json(root / "clips" / cid / "selection.json")["selected_branch"]
         orig = list(_frames(root / src["original_relpath"], W, H, cs, ce))
         flows = [None] + [flow_pair(orig[k - 1], orig[k]) for k in range(1, len(orig))]

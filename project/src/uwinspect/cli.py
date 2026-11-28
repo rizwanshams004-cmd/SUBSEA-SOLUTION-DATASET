@@ -77,6 +77,9 @@ def main(argv: list[str] | None = None) -> int:
     pdet.add_argument("--batch", type=int, default=8)
     pdet.add_argument("--seed", type=int, default=0)
 
+    pdash = sub.add_parser("dashboard", help="local dashboard: http://localhost:8501")
+    pdash.add_argument("--port", type=int, default=8501)
+
     pv = sub.add_parser("verify")
     pv.add_argument("inspection")
 
@@ -148,6 +151,15 @@ def main(argv: list[str] | None = None) -> int:
         else:
             from .detection.train import summary_markdown
             print(summary_markdown())
+    elif args.cmd == "dashboard":
+        import os
+        import subprocess
+        os.environ["CUDA_VISIBLE_DEVICES"] = "-1"  # read-only dashboard: never use the GPU
+        app = Path(__file__).resolve().parent / "dashboard" / "app.py"
+        print(f"dashboard: http://localhost:{args.port}")
+        return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.port", str(args.port),
+                                "--server.address", "127.0.0.1", "--server.headless", "true",
+                                "--browser.gatherUsageStats", "false"])
     elif args.cmd == "verify":
         from .stage_a_ingest import verify
         res = verify(args.inspection)
