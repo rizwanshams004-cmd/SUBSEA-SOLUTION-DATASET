@@ -55,8 +55,8 @@ Then fetch the official models and the benchmark datasets (pinned commits, SHA-2
 | Stage A: ingestion, evidence integrity | ✅ done, tested |
 | Stage B: quality analysis, clips, keyframes | ✅ done, tested |
 | Stage C: original, conservative, Ancuti fusion, UVE-Net (+small), UnDIVE | ✅ done, tested; Ucolor not runnable (TensorFlow 1.6 stack) |
-| Stage E: paired-reference evaluation on UIEB / LSUI | 🔄 in progress |
-| Phase 7: defect detector training | 🔄 in progress |
+| Stage E: paired-reference evaluation | ✅ LSUI 400 real pairs done ([results](project/docs/RESULTS_stage_e_lsui.md)); UIEB waits for its reference archive (Google Drive quota); RAFT temporal test on real video next |
+| Phase 7: defect segmentation on LIACi (original / enhanced / mixed / control) | 🔄 training (YOLO11s-seg, GTX 1660 SUPER) |
 | Stage D (ROI annotation), Stage F (local web app) | ⏳ next |
 
 ## Working together

@@ -68,6 +68,15 @@ def main(argv: list[str] | None = None) -> int:
     pp.add_argument("--branches")
     pp.add_argument("--config")
 
+    pdet = sub.add_parser("detector", help="Phase 7: LIACi defect segmentation study")
+    pdet.add_argument("action", choices=["prepare", "train", "summary"])
+    pdet.add_argument("--variant", default="conservative", help="enhancement branch for enhanced data")
+    pdet.add_argument("--regime", choices=["R1_original", "R2_enhanced", "R3_mixed", "R4_control"])
+    pdet.add_argument("--model", default="yolo11s-seg.pt")
+    pdet.add_argument("--epochs", type=int, default=60)
+    pdet.add_argument("--batch", type=int, default=8)
+    pdet.add_argument("--seed", type=int, default=0)
+
     pv = sub.add_parser("verify")
     pv.add_argument("inspection")
 
@@ -114,6 +123,21 @@ def main(argv: list[str] | None = None) -> int:
                               PipelineConfig.load(args.config),
                               progress=lambda m: print(m, file=sys.stderr, flush=True))
         print((Path(res["out"]) / "summary.md").read_text(encoding="utf-8"))
+    elif args.cmd == "detector":
+        from .paths import use_data_drive_for_caches
+        use_data_drive_for_caches()
+        if args.action == "prepare":
+            from .detection import liaci
+            for v in ("original", args.variant):
+                print(f"{v}: {liaci.build(v)}")
+        elif args.action == "train":
+            from .detection.train import train_regime
+            res = train_regime(args.regime, args.variant, args.model, args.epochs, batch=args.batch,
+                               seed=args.seed)
+            print(json.dumps(res["test"], indent=2))
+        else:
+            from .detection.train import summary_markdown
+            print(summary_markdown())
     elif args.cmd == "verify":
         from .stage_a_ingest import verify
         res = verify(args.inspection)
@@ -123,7 +147,6 @@ def main(argv: list[str] | None = None) -> int:
         from .checkpoint_inspect import inspect_checkpoint
         rep = inspect_checkpoint(args.checkpoint)
         if args.json:
-            from pathlib import Path
             Path(args.json).parent.mkdir(parents=True, exist_ok=True)
             with open(args.json, "w", encoding="utf-8") as fh:
                 json.dump(rep, fh, indent=2)

@@ -138,6 +138,61 @@ Result: usually gentler than `conservative`.
 
 ---
 
+## Stage E: prove it on real data  (`stage_e/`)
+
+Stage C's checks only ask "did the method damage anything?". Stage E asks
+"how good is it, measured against something?".
+
+**Paired datasets** contain a raw underwater image plus a *reference* image:
+* **LSUI**: about 4,200 pairs, already in this repository
+* **UIEB**: 890 pairs, downloaded by `scripts/download_datasets.py`
+
+⚠️ The reference is **not** the true colour of the scene. It is the output of an older
+enhancement method that people liked best. So "close to the reference" means
+"close to what people preferred", not "physically correct".
+
+⚠️ **Leakage.** A model must not be tested on images it learned from. UnDIVE was trained
+on UIEB, so its UIEB scores are unfair. LSUI was used by none of the models, so it is
+the clean test.
+
+| Metric | Simple meaning | Better |
+|---|---|---|
+| PSNR | how close the pixel values are | higher |
+| SSIM | how close the structure (edges, textures) is | higher |
+| LPIPS | how different it *looks* to people (a neural-network measure) | lower |
+| CIEDE2000 | colour difference (~1 just noticeable, 5–10 clearly different) | lower |
+| structure / edge recall vs input | did enhancement keep the input's texture and edges? | higher |
+
+**Statistics**, so the results stand up in a defense:
+* **95 % confidence interval:** if two branches' intervals overlap a lot, the difference may be luck.
+* **Paired Wilcoxon test vs original:** on the same images, is the branch better more often than chance? (p < 0.05)
+* **Wins + oracle:** which branch is best per image, and how good a *perfect* chooser would be.
+  This is the ceiling for the "selective enhancement" idea.
+* **Spearman correlation of UCIQE/UIQM with the reference metrics:** do the "no-reference"
+  scores agree with reality?
+
+The test images are a **fixed list** saved in `configs/splits/`, so everyone tests the same images.
+
+## Phase 7: does enhancement help find defects?  (`detection/`)
+
+Dataset: **LIACi**. 1,893 real underwater ship-inspection images with expert outlines
+(polygons) of corrosion, paint peel, marine growth, generic defects and 6 ship parts.
+The authors' own train/test split is used.
+
+The detector is **YOLO11 instance segmentation**: it outlines each defect at the pixel level.
+
+Four ways of training, exactly as in papers [9] and [10]:
+| Regime | Train on | Idea |
+|---|---|---|
+| R1 original | original images | baseline |
+| R2 enhanced | enhanced images (and tested on enhanced) | "always enhance" |
+| R3 mixed | original + enhanced | "enhancement as augmentation" (Saleem 2026) |
+| R4 control | original twice | checks that R3's gain is not just from twice the training |
+
+Every model is tested on the original **and** the enhanced test images. The main number is
+**mask mAP50-95**: how well the predicted outlines overlap the expert outlines, averaged over
+strict and loose overlap thresholds (0 = useless, 1 = perfect).
+
 ## Things the tests caught and I fixed (good material for your defense)
 1. **UIQM's sharpness part fails on smooth surfaces.** Focus therefore uses other measures.
 2. **The haze measure called a clean grey plate "hazy".** It now also needs low contrast.
