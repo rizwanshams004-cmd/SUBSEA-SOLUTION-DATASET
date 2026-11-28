@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uwinspect"
+version = "0.1.0"
+description = "Research-based selective underwater video enhancement pipeline for ROV structural inspection"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "opencv-python>=4.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+# Installed later, in Stage C (learned models, RAFT temporal metric):
+# torch / torchvision with the CUDA build that matches the GPU driver.
+
+[project.scripts]
+uwinspect = "uwinspect.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# keep test videos on the project drive (D:), not the user's TEMP on C:
+addopts = "--basetemp=.pytest_tmp"

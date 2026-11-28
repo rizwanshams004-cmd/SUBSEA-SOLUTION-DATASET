@@ -1,0 +1,17 @@
+# environments and caches
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_tmp/
+.pytest_cache/
+
+# machine-specific paths and all large data (see src/uwinspect/paths.py)
+local_paths.toml
+.data/
+workspace/
+runs/
+third_party/
+*.pth
+*.pt
+*.ckpt
+*.mkv
