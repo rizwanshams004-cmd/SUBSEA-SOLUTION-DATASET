@@ -1,0 +1,374 @@
+{
+  "file": "D:\\downloads\\final_model.pth",
+  "globals_referenced": [
+    "collections.OrderedDict",
+    "torch.FloatStorage",
+    "torch._utils._rebuild_tensor_v2"
+  ],
+  "top_level_keys": [
+    "model",
+    "epoch",
+    "best_score"
+  ],
+  "metadata": {
+    "epoch": 2,
+    "best_score": 0.7666783871143301
+  },
+  "n_tensors": 81,
+  "n_parameters": 7453299,
+  "tensors": {
+    "model.stem.c1.weight": [
+      48,
+      3,
+      3,
+      3
+    ],
+    "model.stem.n1.weight": [
+      48
+    ],
+    "model.stem.n1.bias": [
+      48
+    ],
+    "model.stem.c2.weight": [
+      48,
+      48,
+      3,
+      3
+    ],
+    "model.stem.n2.weight": [
+      48
+    ],
+    "model.stem.n2.bias": [
+      48
+    ],
+    "model.stem.skip.weight": [
+      48,
+      3,
+      1,
+      1
+    ],
+    "model.d1.0.weight": [
+      48,
+      48,
+      3,
+      3
+    ],
+    "model.d1.1.c1.weight": [
+      96,
+      48,
+      3,
+      3
+    ],
+    "model.d1.1.n1.weight": [
+      96
+    ],
+    "model.d1.1.n1.bias": [
+      96
+    ],
+    "model.d1.1.c2.weight": [
+      96,
+      96,
+      3,
+      3
+    ],
+    "model.d1.1.n2.weight": [
+      96
+    ],
+    "model.d1.1.n2.bias": [
+      96
+    ],
+    "model.d1.1.skip.weight": [
+      96,
+      48,
+      1,
+      1
+    ],
+    "model.d2.0.weight": [
+      96,
+      96,
+      3,
+      3
+    ],
+    "model.d2.1.c1.weight": [
+      192,
+      96,
+      3,
+      3
+    ],
+    "model.d2.1.n1.weight": [
+      192
+    ],
+    "model.d2.1.n1.bias": [
+      192
+    ],
+    "model.d2.1.c2.weight": [
+      192,
+      192,
+      3,
+      3
+    ],
+    "model.d2.1.n2.weight": [
+      192
+    ],
+    "model.d2.1.n2.bias": [
+      192
+    ],
+    "model.d2.1.skip.weight": [
+      192,
+      96,
+      1,
+      1
+    ],
+    "model.d3.0.weight": [
+      192,
+      192,
+      3,
+      3
+    ],
+    "model.d3.1.c1.weight": [
+      384,
+      192,
+      3,
+      3
+    ],
+    "model.d3.1.n1.weight": [
+      384
+    ],
+    "model.d3.1.n1.bias": [
+      384
+    ],
+    "model.d3.1.c2.weight": [
+      384,
+      384,
+      3,
+      3
+    ],
+    "model.d3.1.n2.weight": [
+      384
+    ],
+    "model.d3.1.n2.bias": [
+      384
+    ],
+    "model.d3.1.skip.weight": [
+      384,
+      192,
+      1,
+      1
+    ],
+    "model.mid.c1.weight": [
+      384,
+      384,
+      3,
+      3
+    ],
+    "model.mid.n1.weight": [
+      384
+    ],
+    "model.mid.n1.bias": [
+      384
+    ],
+    "model.mid.c2.weight": [
+      384,
+      384,
+      3,
+      3
+    ],
+    "model.mid.n2.weight": [
+      384
+    ],
+    "model.mid.n2.bias": [
+      384
+    ],
+    "model.u3.red.weight": [
+      192,
+      384,
+      1,
+      1
+    ],
+    "model.u3.blk.c1.weight": [
+      192,
+      384,
+      3,
+      3
+    ],
+    "model.u3.blk.n1.weight": [
+      192
+    ],
+    "model.u3.blk.n1.bias": [
+      192
+    ],
+    "model.u3.blk.c2.weight": [
+      192,
+      192,
+      3,
+      3
+    ],
+    "model.u3.blk.n2.weight": [
+      192
+    ],
+    "model.u3.blk.n2.bias": [
+      192
+    ],
+    "model.u3.blk.skip.weight": [
+      192,
+      384,
+      1,
+      1
+    ],
+    "model.u2.red.weight": [
+      96,
+      192,
+      1,
+      1
+    ],
+    "model.u2.blk.c1.weight": [
+      96,
+      192,
+      3,
+      3
+    ],
+    "model.u2.blk.n1.weight": [
+      96
+    ],
+    "model.u2.blk.n1.bias": [
+      96
+    ],
+    "model.u2.blk.c2.weight": [
+      96,
+      96,
+      3,
+      3
+    ],
+    "model.u2.blk.n2.weight": [
+      96
+    ],
+    "model.u2.blk.n2.bias": [
+      96
+    ],
+    "model.u2.blk.skip.weight": [
+      96,
+      192,
+      1,
+      1
+    ],
+    "model.u1.red.weight": [
+      48,
+      96,
+      1,
+      1
+    ],
+    "model.u1.blk.c1.weight": [
+      48,
+      96,
+      3,
+      3
+    ],
+    "model.u1.blk.n1.weight": [
+      48
+    ],
+    "model.u1.blk.n1.bias": [
+      48
+    ],
+    "model.u1.blk.c2.weight": [
+      48,
+      48,
+      3,
+      3
+    ],
+    "model.u1.blk.n2.weight": [
+      48
+    ],
+    "model.u1.blk.n2.bias": [
+      48
+    ],
+    "model.u1.blk.skip.weight": [
+      48,
+      96,
+      1,
+      1
+    ],
+    "model.refine.0.c1.weight": [
+      48,
+      48,
+      3,
+      3
+    ],
+    "model.refine.0.n1.weight": [
+      48
+    ],
+    "model.refine.0.n1.bias": [
+      48
+    ],
+    "model.refine.0.c2.weight": [
+      48,
+      48,
+      3,
+      3
+    ],
+    "model.refine.0.n2.weight": [
+      48
+    ],
+    "model.refine.0.n2.bias": [
+      48
+    ],
+    "model.refine.1.c1.weight": [
+      48,
+      48,
+      3,
+      3
+    ],
+    "model.refine.1.n1.weight": [
+      48
+    ],
+    "model.refine.1.n1.bias": [
+      48
+    ],
+    "model.refine.1.c2.weight": [
+      48,
+      48,
+      3,
+      3
+    ],
+    "model.refine.1.n2.weight": [
+      48
+    ],
+    "model.refine.1.n2.bias": [
+      48
+    ],
+    "model.refine.2.c1.weight": [
+      48,
+      48,
+      3,
+      3
+    ],
+    "model.refine.2.n1.weight": [
+      48
+    ],
+    "model.refine.2.n1.bias": [
+      48
+    ],
+    "model.refine.2.c2.weight": [
+      48,
+      48,
+      3,
+      3
+    ],
+    "model.refine.2.n2.weight": [
+      48
+    ],
+    "model.refine.2.n2.bias": [
+      48
+    ],
+    "model.head.weight": [
+      3,
+      48,
+      3,
+      3
+    ],
+    "model.head.bias": [
+      3
+    ]
+  },
+  "has_optimizer_state": false,
+  "has_batchnorm_running_stats": false
+}
