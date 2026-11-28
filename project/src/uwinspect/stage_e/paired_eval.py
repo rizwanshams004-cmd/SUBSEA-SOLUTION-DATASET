@@ -56,9 +56,13 @@ def evaluate_paired(dataset: str = "lsui", n: int = 400, seed: int = 0,
     cfg = cfg or PipelineConfig()
     ds = DATASETS[dataset]
     names = test_split(ds, n, seed)
-    branches = [b for b in all_branches(cfg.enhance) if not branch_names or b.name in branch_names]
+    from ..enhance.selector import SelectiveBranch
+    pool = all_branches(cfg.enhance)
+    pool.append(SelectiveBranch(cfg.enhance, cfg, pool))  # the approach's per-image selection rule
+    branches = [b for b in pool if not branch_names or b.name in branch_names]
     avail = {b.name: b.available() for b in branches}
     branches = [b for b in branches if avail[b.name][0]]
+    decisions = []
     out_root = WORKSPACE / "stage_e" / f"{dataset}_test{len(names)}"
     (out_root / "examples").mkdir(parents=True, exist_ok=True)
     started = utc_now()
@@ -83,6 +87,10 @@ def evaluate_paired(dataset: str = "lsui", n: int = 400, seed: int = 0,
                      new_clipping=max(0.0, chk.clipped_fraction(out) - chk.clipped_fraction(inp)), ms=ms)
             rows.append({"image": name, "branch": br.name, "trained_on_this_dataset": br.name in ds.trained_on_by,
                          "ref_resized": resized_ref, **m})
+            if br.name == "selective":
+                d = br.last_decision
+                decisions.append({"image": name, "condition": d["condition"], "hint": d["hint"],
+                                  "selected": d["selected"], "trace": " | ".join(d["trace"])})
             if k < n_examples:
                 tiles.append(_label(out, f"{br.name}  PSNR {m['psnr']:.1f}  dE {m['ciede2000']:.1f}"))
         if k < n_examples:
@@ -97,7 +105,16 @@ def evaluate_paired(dataset: str = "lsui", n: int = 400, seed: int = 0,
         w.writeheader()
         w.writerows(rows)
 
+    if decisions:
+        with open(out_root / "selective_decisions.csv", "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(decisions[0].keys()))
+            w.writeheader()
+            w.writerows(decisions)
     summary = summarize(rows, [b.name for b in branches])
+    if decisions:
+        from collections import Counter
+        summary["selective_choices"] = dict(Counter(d["selected"] for d in decisions))
+        summary["selective_conditions"] = dict(Counter(d["condition"] for d in decisions))
     with open(out_root / "summary.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["branch", "metric", "mean", "std", "ci95_low", "ci95_high"])
@@ -197,4 +214,8 @@ def render_markdown(dataset, ds, names, s) -> str:
     for k, v in s["spearman"].items():
         lines.append(f"| {k} | {v['rho']:.2f} | {v['p']:.1e} |")
     lines += ["", "For LPIPS and CIEDE2000 lower is better, so a *negative* ρ means agreement."]
+    if "selective_choices" in s:
+        lines += ["", "## Selective rule: what it chose", "",
+                  f"Conditions: {s['selective_conditions']}  ",
+                  f"Selected branch: {s['selective_choices']}"]
     return "\n".join(lines) + "\n"

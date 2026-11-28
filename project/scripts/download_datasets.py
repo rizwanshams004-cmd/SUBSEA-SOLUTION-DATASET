@@ -39,6 +39,19 @@ DATASETS = {
     "liaci": {
         "data.zip": "https://liaci.sintef.cloud/download_data/data.zip",
     },
+    # UVE-38K Part I (Qi et al., github.com/TrentQiQ/UVE-38K): 5 REAL underwater videos
+    # (frames) with inter-frame-consistent references. 2.7 GB. Academic use; cite the
+    # authors. NOTE: UnDIVE was fine-tuned on UVE-38K, so its scores here are not leakage-free.
+    "uve38k_part1": {
+        **{f"raw_{v}.zip": GDRIVE.format(i) for v, i in (
+            ("coral", "1cQaHCu_Wr7NqA9lCvFiPx-O4HPPMZAtd"), ("cuttlefish", "19phF7buRBK6aZzeCdixYLvs1n6UO3Bs3"),
+            ("dive", "1d1lsM9ZfMyfDS0up9HaSyB9tsYZT2ENO"), ("marine_ranching_4", "1PyfVSy3PiCZrbnsGqiZTcJGjL8EOt-FM"),
+            ("shark", "1rN6bzOD6kLt6VFTuqeLHnsuT2qzf9Ypo"))},
+        **{f"ref_{v}.zip": GDRIVE.format(i) for v, i in (
+            ("coral", "12r-SSZksxZuPSXbppL3w7ibm3zr9cr9J"), ("cuttlefish", "1IVVOofgySz8bGERzzL_dDmfgL0kKu14Z"),
+            ("dive", "1zWHSrf_NBfxrGarqS1XfRWEajTsxDtHo"), ("marine_ranching_4", "1UVZazgF2xaxfn5sWN7hRvYpJc768m5Xh"),
+            ("shark", "1W77o1MhlZy17-7q_Hcyu1WajDFrB-5xE"))},
+    },
 }
 MAGIC = {".rar": b"Rar!", ".zip": b"PK\x03\x04"}
 # published on https://li-chongyi.github.io/proj_benchmark.html

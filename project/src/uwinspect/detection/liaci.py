@@ -67,11 +67,15 @@ def build(variant: str = "original", cfg=None, val_fraction: float = 0.1, seed: 
     sp = splits(val_fraction, seed)
     labels = yolo_labels()
     branch = None
+    decisions = []
     if variant != "original":
         from ..config import PipelineConfig
         from ..enhance.branches import all_branches
+        from ..enhance.selector import SelectiveBranch
         cfg = cfg or PipelineConfig()
-        branch = next(b for b in all_branches(cfg.enhance) if b.name == variant)
+        pool = all_branches(cfg.enhance)
+        pool.append(SelectiveBranch(cfg.enhance, cfg, pool))
+        branch = next(b for b in pool if b.name == variant)
         ok, why = branch.available()
         if not ok:
             raise RuntimeError(f"{variant}: {why}")
@@ -88,6 +92,10 @@ def build(variant: str = "original", cfg=None, val_fraction: float = 0.1, seed: 
                 else:
                     out = branch.enhance_image(cv2.imread(str(src)))
                     cv2.imwrite(str(dst), out, [cv2.IMWRITE_JPEG_QUALITY, 95])
+                    if variant == "selective":
+                        d = branch.last_decision
+                        decisions.append({"split": split, "image": name, "condition": d["condition"],
+                                          "selected": d["selected"], "trace": " | ".join(d["trace"])})
             (root / "labels" / split / (Path(name).stem + ".txt")).write_text(
                 "\n".join(labels[name]) + ("\n" if labels[name] else ""), encoding="utf-8")
             n_done += 1
@@ -96,6 +104,11 @@ def build(variant: str = "original", cfg=None, val_fraction: float = 0.1, seed: 
     write_yaml(root / "data.yaml", {"train": [str(root / "images/train")],
                                     "val": str(root / "images/val"), "test": str(root / "images/test")})
     (root / "split.json").write_text(json.dumps({k: v for k, v in sp.items()}, indent=1), encoding="utf-8")
+    if decisions:
+        with open(root / "selective_decisions.csv", "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(decisions[0].keys()))
+            w.writeheader()
+            w.writerows(decisions)
     return root
 
 

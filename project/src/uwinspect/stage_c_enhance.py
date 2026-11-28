@@ -32,12 +32,7 @@ from .provenance import Manifest, check, file_hash, read_json, utc_now, write_js
 from .quality.indicators import resize_to_width
 from .quality.uw_metrics import uciqe, uiqm
 
-PREFERENCE = {
-    "original": ["original"],
-    "conservative": ["conservative", "conservative_fusion", "original"],
-    "uvenet": ["uvenet", "uvenet_s", "undive", "conservative_fusion", "conservative", "original"],
-    "original+human_review": ["original"],
-}
+from .enhance.selector import PREFERENCE  # single source of truth for the selection rule
 
 
 def enhance(inspection_root: str | Path, cfg: PipelineConfig | None = None,
@@ -245,8 +240,11 @@ def _select(clip: dict, rows: dict) -> dict:
             trace.append(f"{name}: rejected ({'; '.join(row['failures'])})")
         else:
             trace.append(f"{name}: accepted")
+            # approach: if every enhancement candidate was rejected and we fall back to
+            # the original, a human must review the clip
+            fell_back = name == "original" and any(": rejected" in t for t in trace)
             return {"selected_branch": name, "hint": hint, "trace": trace,
-                    "needs_human_review": hint.endswith("human_review")}
+                    "needs_human_review": hint.endswith("human_review") or fell_back}
     return {"selected_branch": "original", "hint": hint, "trace": trace + ["fallback: original"],
             "needs_human_review": True}
 

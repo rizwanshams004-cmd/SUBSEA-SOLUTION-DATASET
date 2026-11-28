@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     pp.add_argument("--config")
 
     pdet = sub.add_parser("detector", help="Phase 7: LIACi defect segmentation study")
-    pdet.add_argument("action", choices=["prepare", "train", "summary"])
+    pdet.add_argument("action", choices=["prepare", "train", "summary", "report"])
     pdet.add_argument("--variant", default="conservative", help="enhancement branch for enhanced data")
     pdet.add_argument("--regime", choices=["R1_original", "R2_enhanced", "R3_mixed", "R4_control"])
     pdet.add_argument("--model", default="yolo11s-seg.pt")
@@ -135,6 +135,16 @@ def main(argv: list[str] | None = None) -> int:
             res = train_regime(args.regime, args.variant, args.model, args.epochs, batch=args.batch,
                                seed=args.seed)
             print(json.dumps(res["test"], indent=2))
+        elif args.action == "report":
+            from .detection import report
+            report.cross_evaluate()
+            imgs = report.showcase_images(8)
+            for run in report.runs():
+                own = json.loads((run / "eval.json").read_text())["enhancement"] if (run / "eval.json").exists() else None
+                trained_on = json.loads((run / "eval.json").read_text())["train_on"] if own else []
+                for v in {"original", *(t for t in trained_on if t != "original")}:
+                    report.visualise(run, v, imgs)
+            print((report.RUNS / "detector" / "cross_eval.md").read_text(encoding="utf-8"))
         else:
             from .detection.train import summary_markdown
             print(summary_markdown())
