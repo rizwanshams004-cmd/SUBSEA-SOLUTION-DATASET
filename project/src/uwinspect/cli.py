@@ -114,6 +114,17 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("--eval-json", default=None)
 
     sub.add_parser("rule-study", help="redesign the selective rule on LSUI validation, test once (CPU)")
+    paq = sub.add_parser("acquire", help="record from a camera / stream / video (virtual ROV) into segments")
+    paq.add_argument("--source", required=True, help="video file, webcam index (0) or rtsp:// / udp:// URL")
+    paq.add_argument("--out", required=True)
+    paq.add_argument("--seconds", type=float, default=60)
+    paq.add_argument("--segment", type=float, default=120)
+    paq.add_argument("--start", type=float, default=0, help="start offset in a video file (s)")
+    paq.add_argument("--virtual", action="store_true", help="replay a file in real time with SIMULATED telemetry")
+    paq.add_argument("--mavlink", default=None, help="MAVLink URL for real telemetry, e.g. udpin:0.0.0.0:14550")
+    paq.add_argument("--max-width", type=int, default=1280)
+    paq.add_argument("--ingest", action="store_true", help="hand each segment to Stage A")
+
     pav = sub.add_parser("assess-validate", help="model-based vs expert-mask assessment agreement")
     pav.add_argument("--model", required=True)
     pav.add_argument("--split", default="val", choices=["val", "test"])
@@ -239,6 +250,21 @@ def main(argv: list[str] | None = None) -> int:
         from .enhance.rule_study import run as rule_run
         r = rule_run()
         print(json.dumps({"chosen": r["chosen"], "validation": r["rules"], "test": r["test"]}, indent=1))
+    elif args.cmd == "acquire":
+        from .acquisition.recorder import record
+        from .acquisition.sources import FileSource, open_source
+        from .acquisition.telemetry import MavlinkTelemetry, SimulatedTelemetry
+        if args.virtual:
+            src = FileSource(args.source, realtime=True, start_s=args.start, max_width=args.max_width)
+        else:
+            src = open_source(args.source, max_width=args.max_width) if not Path(args.source).is_file() else                 FileSource(args.source, start_s=args.start, max_width=args.max_width)
+        tel = MavlinkTelemetry(args.mavlink) if args.mavlink else (SimulatedTelemetry() if args.virtual else None)
+        segs = record(src, Path(args.out), args.seconds, args.segment, telemetry=tel, name=Path(str(args.source)).stem or "cam")
+        if args.ingest:
+            from .stage_a_ingest import ingest
+            cfg = PipelineConfig.load(None)
+            for sp in segs:
+                print(f"ingested -> {ingest(sp, Path(args.out) / 'inspections', cfg, sp.stem)}")
     elif args.cmd == "assess-validate":
         from .platform.validate import validate
         r = validate(Path(args.model), args.split, out=Path(args.out))

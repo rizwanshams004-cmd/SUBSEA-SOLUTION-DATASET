@@ -852,7 +852,7 @@ def page_inspections():
         st.warning("The detector of this inspection was evaluated on the official LIACi split: its scores are "
                    "potentially optimistic.")
     bp = s["by_priority"]
-    S.kpis([("Images", f"{r['images']}", r["source"]), ("P1 urgent", f"{bp.get('P1', 0)}", "act before next voyage"),
+    S.kpis([("Images", f"{r['images']}", "analysed"), ("P1 urgent", f"{bp.get('P1', 0)}", "act before next voyage"),
             ("P2 plan", f"{bp.get('P2', 0)}", "next maintenance window"), ("P3 monitor", f"{bp.get('P3', 0)}", "record")])
     S.eyebrow("01", "Condition by component")
     st.dataframe(pd.DataFrame(s["by_component"]), hide_index=True, use_container_width=True)
@@ -884,6 +884,90 @@ def page_inspections():
             cols[i % 3].image(str(ev / n), caption=n, use_container_width=True)
 
 
+def page_live():
+    S.hero("Live view · virtual ROV", "The surface station,", "before the ROV is built.",
+           "Real underwater footage is replayed as if it came live from the ROV camera. Telemetry here is "
+           "SIMULATED (a test signal for the interface); with the real ROV the same page reads the camera stream "
+           "and MAVLink telemetry. Snapshots are kept as evidence and can be analysed on the CPU.")
+    from uwinspect.acquisition.sources import FileSource, open_source
+    from uwinspect.acquisition.telemetry import SimulatedTelemetry
+    vids = sorted((DATA / "external" / "biofouling_mannix" / "raw").glob("vessel*/*.mkv")) + \
+        sorted((WORKSPACE / "acquired").rglob("*.mp4"))
+    c = st.columns([3, 1, 1, 1])
+    choice = c[0].selectbox("Camera", ["virtual: " + str(v.relative_to(DATA)) if str(v).startswith(str(DATA))
+                                       else "virtual: " + v.name for v in vids] + ["network stream / webcam"])
+    if choice == "network stream / webcam":
+        url = st.text_input("Stream URL or webcam index", "rtsp://192.168.2.2:8554/cam")
+        src_factory = lambda: open_source(url, max_width=960)  # noqa: E731
+        virtual = False
+    else:
+        path = vids[[("virtual: " + str(v.relative_to(DATA)) if str(v).startswith(str(DATA)) else "virtual: " + v.name)
+                     for v in vids].index(choice)]
+        start = c[1].number_input("Start (s)", 0, 3600, 60, 10)
+        src_factory = lambda: FileSource(path, realtime=True, start_s=start, stride=3, max_width=960)  # noqa: E731
+        virtual = True
+    secs = c[2].number_input("Play (s)", 5, 600, 30, 5)
+    go = c[3].button("▶ Play", type="primary", use_container_width=True)
+    view, hud = st.columns([3, 1])
+    frame_box, hud_box = view.empty(), hud.empty()
+    tel = SimulatedTelemetry(0)
+    if go:
+        last = None
+        try:
+            for f in src_factory().frames():
+                if f.t > secs:
+                    break
+                last = f
+                frame_box.image(cv2.cvtColor(f.image, cv2.COLOR_BGR2RGB), use_container_width=True,
+                                caption=f"t = {f.t:6.1f} s · frame {f.index}")
+                smp = tel.at(f.t + (start if virtual else 0))
+                hud_box.markdown(
+                    f"**Telemetry** ({'SIMULATED' if virtual else 'stream'})  \n"
+                    f"Depth **{smp.depth_m:.1f} m**  \nHeading **{smp.heading_deg:.0f}°**  \n"
+                    f"Pitch {smp.pitch_deg:+.1f}° · Roll {smp.roll_deg:+.1f}°  \nBattery {smp.battery_pct:.0f} %  \n"
+                    f"Water {smp.water_temp_c:.1f} °C")
+        except RuntimeError as exc:
+            st.error(str(exc))
+        if last is not None:
+            st.session_state["live_last"] = (last.image, last.t, choice, smp.row())
+    snap = st.session_state.get("live_last")
+    if snap is None:
+        st.caption("Press Play; the last frame shown can then be saved and analysed.")
+        return
+    img, t, srcname, tel_row = snap
+    S.eyebrow("01", "Last frame")
+    a, b = st.columns(2)
+    if a.button("📸 Save snapshot as evidence"):
+        out = WORKSPACE / "acquired" / "snapshots"
+        out.mkdir(parents=True, exist_ok=True)
+        stem = time.strftime("%Y%m%d_%H%M%S")
+        cv2.imwrite(str(out / f"{stem}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
+        (out / f"{stem}.json").write_text(json.dumps({"source": srcname, "t": t, "telemetry": tel_row}, indent=2))
+        st.success(f"saved {out / (stem + '.jpg')}")
+    models = sorted(RUNS.glob("phase0/G*/weights/best.pt"))
+    if not models:
+        b.caption("No leakage-safe model yet (G1 is training).")
+        return
+    mp = b.selectbox("Model", [str(m.relative_to(RUNS)) for m in models])
+    if b.button("🔎 Analyse this frame (CPU)"):
+        from uwinspect.platform.assessment import assess_image
+        from uwinspect.platform.recommendations import recommend
+        from uwinspect.platform.run import ModelMasks, draw
+        with st.spinner("running the detector on the CPU…"):
+            masks = ModelMasks(RUNS / mp, threads=2)(img)
+            res = assess_image("live", masks)
+        st.image(cv2.cvtColor(draw(img, masks, res, list(range(1, len(res["findings"]) + 1))), cv2.COLOR_BGR2RGB),
+                 use_container_width=True)
+        if res["findings"]:
+            st.dataframe(pd.DataFrame([{**f.row(), "action": recommend(f)["action"]} for f in res["findings"]])
+                         [["defect", "component", "severity", "priority", "confidence", "verify", "action"]],
+                         hide_index=True, use_container_width=True)
+        else:
+            st.info("No inspection findings on this frame.")
+        st.caption("Footage outside the training data (different camera, vessel, water): treat detections as "
+                   "unvalidated.")
+
+
 # =====================================================================================
 pages = st.navigation({
     "Overview": [st.Page(page_overview, title="Overview", icon="🏠", default=True)],
@@ -896,6 +980,7 @@ pages = st.navigation({
     "Inspection": [
         st.Page(page_findings, title="Findings & risk register", icon="🛑", url_path="findings"),
         st.Page(page_detection, title="Image view", icon="🎯", url_path="detection"),
+        st.Page(page_live, title="Live view (virtual ROV)", icon="📡", url_path="live"),
         st.Page(page_inspections, title="Inspection records & reports", icon="🗃️", url_path="inspections"),
     ],
     "Models": [
