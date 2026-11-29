@@ -104,7 +104,20 @@ def r_hull_corrosion_mavecodd():
 # dark tank frames whose 64-bit hashes are almost all alike, so hashing would merge every video into one group;
 # the tinted crack set re-uses each source photo several times (grouped by its number), and a loose threshold
 # chains unrelated plain-concrete images together.
-NEAR_BY = {"uwleak_zenodo": None, "uwcrack_roboflow_tinted": 2}
+NEAR_BY = {"uwleak_zenodo": None, "uwcrack_roboflow_tinted": 2, "biofouling_mannix": 3}
+
+def r_biofouling_mannix():
+    """Image-level labels; one GROUP per vessel (the official split puts 20 of its 34 validation vessels
+    in training as well)."""
+    import csv
+    root = EXT / "biofouling_mannix/raw/biofouling_dataset"
+    out = []
+    for r in csv.DictReader(open(root / "metadata.csv", encoding="utf-8")):
+        lab = {"slof": f"SLoF{r['SLoF']}", "paint_quality": int(r["paint.quality"]), "niche": r["niche.area"],
+               "vessel": f"{r['dataset.name']}:{r['vessel.id']}"}
+        out.append((root / "images" / r["image.name"], None, "image_label", f"vessel:{lab['vessel']}", lab))
+    return sorted(out, key=lambda t: t[0].name)
+
 
 READERS = {
     "uwcrack_zenodo": (r_uwcrack_zenodo, "crack", "underwater-real"),
@@ -113,6 +126,7 @@ READERS = {
     "uwleak_zenodo": (r_uwleak_zenodo, "leak", "underwater-tank"),
     "corrosion_vt_cs": (r_corrosion_vt_cs, "corrosion+condition-state", "in-air (bridge steel)"),
     "corrosion_ostrava": (r_corrosion_ostrava, "corrosion", "in-air (industrial)"),
+    "biofouling_mannix": (r_biofouling_mannix, "biofouling severity + paint quality", "underwater-real (in-water hull surveys)"),
     "hull_corrosion_mavecodd": (r_hull_corrosion_mavecodd, "corrosion (ship hull)", "in-air (dry dock)"),
 }
 CRACK_SETS = ["uwcrack_zenodo", "uwcrack_teng", "uwcrack_roboflow_tinted"]
@@ -206,7 +220,10 @@ def prepare(dsid: str) -> dict:
         rec = {"image": it[0].as_posix(), "group": gid[i]}
         if it[1] is not None:
             rec["mask" if it[2].startswith("mask") else "label"] = it[1].as_posix()
-        if it[4] is not None:
+        if isinstance(it[4], dict):       # several image-level labels
+            rec.update(it[4])
+            rec["class"] = it[4]["slof"]
+        elif it[4] is not None:
             rec["class"] = it[4]
         split[assign[i]].append(rec)
         for k, v in _ann_stats(it[2], it[1]).items():

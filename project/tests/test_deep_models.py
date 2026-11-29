@@ -30,6 +30,7 @@ def test_uvenet_handles_sizes_not_divisible_by_16():
     assert out.shape == (101, 133, 3) and out.dtype == np.uint8
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="UnDIVE / SlowTV need a CUDA GPU")
 @pytest.mark.skipif(not have("undive/weights/UnDIVE_100.pth", "slowtv/weights/kbr.ckpt"), reason="weights")
 def test_undive_and_slowtv_load_exactly():
     _, _, report = load_undive()

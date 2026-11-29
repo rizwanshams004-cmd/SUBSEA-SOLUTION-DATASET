@@ -163,6 +163,16 @@ validation splits, each test split used once per final model:
 | G6 | **Corrosion severity** (Fair / Poor / Severe) | Virginia Tech | segmentation, 3 classes + background | ~1 h | per-class IoU and confusion vs expert labels; on LIACi only as a qualitative transfer check (in-air → underwater) |
 | G7 | Final: best LIACi configuration, **3 seeds × grouped 5-fold** | LIACi | — | ~5 × 3 × 2.5 h ≈ 37 h, run unattended | mean ± std; claim differences larger than the seed spread only |
 | G8 | Enhancement for detection, re-checked on the grouped split (original vs UVE-Net-s vs selective) | LIACi grouped | best recipe | ~3 × 2.5 h | same rule as G2 |
+| G4b, G4c | crack: initialised from the LIACi model (underwater transfer); detector trained on **tinted** cracks only, tested on real crack boxes (synthetic → real gap) | crack sets | YOLO11s | ~1.5 h | val crack AP vs G4a |
+| G9 | **Unified** model: LIACi 10 classes + crack in one network | LIACi grouped + real cracks | YOLO11s-seg, 11 classes | ~1.5 h | per-class val AP vs the specialised G1 (LIACi) and G4a (crack) |
+| G10 | Fouling severity SLoF 0/1/2 | biofouling_mannix, **split by vessel** | YOLO11s-cls 224 px | ~1 h | accuracy, macro F1, quadratic-weighted kappa vs the majority-class baseline (76 % SLoF0) |
+| G11 | Paint quality 1/2/3 | same | YOLO11s-cls | ~1 h | same |
+
+Queue as launched (30 Nov 2026, 01:56; each driver waits for the previous one and resumes after a power
+cut): `run_g_study.py` (G1, LSUI val benchmark, rule study, G2) → `run_ext_study.py` (G3a/b, G4a/b/c, G5,
+G6, G9) → `run_ext2_study.py` (G10, G11). Biofouling preparation: 28 exact duplicates removed; the official
+split put 20 of its 34 validation vessels in training as well, so we split by vessel (204 / 54 / 50 vessels,
+7 373 / 1 431 / 1 431 images, no vessel and no near-duplicate shared between splits).
 
 G1 to G6 take about 20 GPU-hours and answer the dataset question directly. G7 is the long run, and it only
 starts once the recipe is fixed. Physically based underwater augmentation of in-air images (Jerlov water

@@ -57,10 +57,17 @@ $Studies = @(
     # on 30 Nov 2026 (official split leaks); the grouped-split study G1/G2 was approved the same day.
     @{ Name = "g study"; Match = "run_g_study\.py"; Log = (Join-Path $LogDir "g_study.log"); Done = "^=== g study done";
        Cmd = "`"$Python`" scripts\run_g_study.py" }
+    # SelfWaits: the script itself waits until the study before it has finished, so it may start together with it
+    @{ Name = "ext study"; Match = "run_ext_study\.py"; Log = (Join-Path $LogDir "ext_study.log"); Done = "^=== ext study done";
+       Cmd = "`"$Python`" scripts\run_ext_study.py"; SelfWaits = $true }
+    @{ Name = "ext2 study"; Match = "run_ext2_study\.py"; Log = (Join-Path $LogDir "ext2_study.log"); Done = "^=== ext2 study done";
+       Cmd = "`"$Python`" scripts\run_ext2_study.py"; SelfWaits = $true }
 )
+$blocked = $false
 foreach ($s in $Studies) {
+    if ($blocked -and -not $s.SelfWaits) { exit 0 }
     $running = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match $s.Match }
-    if ($running) { Note "$($s.Name) already running (PID $($running[0].ProcessId))"; exit 0 }
+    if ($running) { Note "$($s.Name) already running (PID $($running[0].ProcessId))"; $blocked = $true; continue }
     if ((Test-Path $s.Log) -and (Select-String -Path $s.Log -Pattern $s.Done -Quiet)) { Note "$($s.Name) finished"; continue }
     if (Test-Path $s.Log) {
         $stem = [IO.Path]::GetFileNameWithoutExtension($s.Log)
@@ -68,6 +75,7 @@ foreach ($s in $Studies) {
     }
     Start-Detached "cmd.exe /c `"$($s.Cmd) > `"$($s.Log)`" 2>&1`""
     Note "$($s.Name) restarted"
-    exit 0
+    $blocked = $true
 }
+if ($blocked) { exit 0 }
 Note "all studies finished; nothing to restart (the task stays installed to restart the dashboard)"

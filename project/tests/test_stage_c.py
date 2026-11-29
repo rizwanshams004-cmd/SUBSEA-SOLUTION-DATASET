@@ -144,6 +144,9 @@ def test_cut_detector_rejects_lighting_change_accepts_hazy_cut():
 
 @pytest.fixture(scope="module")
 def stage_c(tmp_path_factory):
+    torch = pytest.importorskip("torch")
+    if not torch.cuda.is_available():     # Stage C runs every branch, including the GPU-only UnDIVE
+        pytest.skip("Stage C end-to-end test needs a CUDA GPU")
     work = tmp_path_factory.mktemp("c")
     video = work / "synthetic.mp4"
     make_synthetic_video(video)
