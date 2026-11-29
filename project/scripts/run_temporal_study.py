@@ -42,8 +42,9 @@ def frames_to_video(src: Path, out: Path, n: int, width: int, fps: int = 30) -> 
     h, w = first.shape[:2]
     W = min(width, w) // 2 * 2
     H = round(h * W / w) // 2 * 2
+    part = out.with_name(out.stem + ".part.mkv")  # renamed only when complete (power-cut safe)
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",
-           "-r", str(fps), "-i", "-", "-c:v", "ffv1", "-level", "3", "-pix_fmt", "bgr0", str(out)]
+           "-r", str(fps), "-i", "-", "-c:v", "ffv1", "-level", "3", "-pix_fmt", "bgr0", str(part)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for f in files:
         img = cv2.imread(str(f))
@@ -51,6 +52,7 @@ def frames_to_video(src: Path, out: Path, n: int, width: int, fps: int = 30) -> 
     proc.stdin.close()
     if proc.wait():
         raise SystemExit("ffmpeg failed")
+    part.replace(out)
 
 
 def main() -> None:
@@ -79,12 +81,24 @@ def main() -> None:
         if not video.exists():
             frames_to_video(raw, video, a.frames, a.width)
         insp = WORKSPACE / f"uve38k_{name}"
+        if insp.exists() and not (insp / "selected" / "selection.json").is_file():
+            # interrupted (e.g. power cut) before Stage C finished: start this video again
+            import shutil
+            import stat
+            print(f"  {name}: incomplete inspection from an interrupted run, redoing it")
+            shutil.rmtree(insp, onerror=lambda f, p, _: (Path(p).chmod(stat.S_IWRITE), f(p)))  # evidence copy is read-only
         if not insp.exists():
             ingest(video, WORKSPACE, cfg, inspection_id=insp.name)
             analyze(insp, cfg)
             enhance(insp, cfg, progress=lambda m: print("  " + m))
-        res = evaluate_inspection(insp, reference_dir=ref, progress=lambda m: print("  " + m))
-        for r in res["rows"]:
+        done = insp / "metrics" / "temporal_structure.json"
+        if done.is_file():  # already evaluated: reuse (restart-safe)
+            import json
+            rows = json.loads(done.read_text(encoding="utf-8"))["rows"]
+            print(f"  {name}: temporal metrics already computed, reusing")
+        else:
+            rows = evaluate_inspection(insp, reference_dir=ref, progress=lambda m: print("  " + m))["rows"]
+        for r in rows:
             all_rows.append({"video": name, **r})
 
     with open(out_root / "all_rows.csv", "w", newline="", encoding="utf-8") as fh:

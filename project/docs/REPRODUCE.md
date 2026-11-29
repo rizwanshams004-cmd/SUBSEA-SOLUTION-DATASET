@@ -90,3 +90,11 @@ project\docs\EXPERIMENTAL_REPORT.md            the assembled report (in git)
   PyTorch at 92 % of the card (`detection/train.py`). Do not run two GPU jobs at the same time.
 * **Ultralytics disables mixed precision on GTX 16xx cards.** This is expected and makes training slower.
 * **Never commit** `local_paths.toml`, weights, UIEB, LIACi, or anything under the data folder.
+* **Power cuts.** The study is restart-safe: finished runs are skipped, an interrupted training run
+  resumes from its last epoch (`weights/last.pt`), and the temporal study redoes only an unfinished video.
+  To restart automatically after a reboot, install a logon task (current user, no admin):
+  `powershell -ExecutionPolicy Bypass -File scripts\resume_after_reboot.ps1 -Install`
+  It starts the dashboard, restarts the study if it is unfinished and not running, logs to
+  `D:\FYP\.cache\resume_after_reboot.log`, and removes itself once the study has finished.
+  Remove it by hand with `-Uninstall`. Note: it runs when you **log in**; the PC must also power on
+  after a cut (BIOS setting "Restore on AC power loss" = Power On), and Windows must log in.
