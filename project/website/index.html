@@ -46,10 +46,25 @@ header.solid{background:rgba(6,21,40,.82);backdrop-filter:blur(12px);border-colo
 .pill .arr{transition:transform .2s} .pill:hover .arr{transform:translateX(3px)}
 
 /* ---------- hero ---------- */
-.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:80px 0 50px}
-#rig{width:min(980px,96vw);height:min(400px,46vh);display:block;margin:0 auto -10px}
-.hero h1{font-size:clamp(2.4rem,6vw,4.6rem);font-weight:500;letter-spacing:-.035em;line-height:1.02;margin:.35em 0 .35em}
-.hero p{max-width:640px;margin:0 auto;color:var(--muted);font-size:1.08rem;line-height:1.6}
+/* tall section with a sticky full-screen stage: scrolling drives the emblem assembly */
+#hero{position:relative;height:230vh}
+.stage-hero{position:sticky;top:0;height:100vh;overflow:hidden;cursor:crosshair}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.heroText{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+  padding:70px 24px 40px;will-change:opacity,filter,transform;pointer-events:none}
+.heroText > *{pointer-events:auto}
+.heroText h1{font-size:clamp(2.5rem,6.4vw,5.4rem);font-weight:500;letter-spacing:-.035em;line-height:1.02;margin:.32em 0 .38em;
+  text-shadow:0 2px 40px rgba(4,15,31,.65)}
+.heroText p{max-width:640px;margin:0 auto;color:rgba(232,238,246,.78);font-size:1.08rem;line-height:1.6;text-shadow:0 1px 18px rgba(4,15,31,.9)}
+.logoCap{position:absolute;left:0;right:0;bottom:15vh;text-align:center;opacity:0;pointer-events:none;font-family:var(--mono);
+  font-size:.74rem;letter-spacing:.5em;color:var(--cyan)}
+.logoCap b{display:block;font-family:var(--sans);font-weight:500;letter-spacing:.32em;font-size:1.25rem;color:var(--text);margin-bottom:.6rem}
+.stage-hero .scroll{position:absolute;left:0;right:0;bottom:26px;text-align:center;margin:0}
+/* glowing line icons: a short bright dash travels around the outline */
+.ico{height:44px;width:auto;display:block;margin-bottom:16px;overflow:visible;animation:breathe 4.5s ease-in-out infinite}
+.ico .tr{stroke-dasharray:10 90;animation:trace 5.5s linear infinite}
+@keyframes trace{to{stroke-dashoffset:-100}}
+@keyframes breathe{0%,100%{filter:drop-shadow(0 0 2px rgba(0,180,216,.2))}50%{filter:drop-shadow(0 0 9px rgba(0,180,216,.55))}}
 .cta{display:flex;gap:14px;justify-content:center;margin-top:2rem;flex-wrap:wrap}
 .scroll{margin-top:3.2rem;font-family:var(--mono);font-size:.62rem;letter-spacing:.34em;color:var(--faint)}
 .scroll i{display:block;width:1px;height:38px;margin:10px auto 0;background:linear-gradient(var(--cyan),transparent);animation:drip 2.2s infinite}
@@ -149,7 +164,7 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;color:var(--muted);f
   .foot{grid-template-columns:1fr} .ref{grid-template-columns:40px 1fr} .ref .w{grid-column:2} section{padding:80px 0}
 }
 @media (max-width:560px){ .cards{grid-template-columns:1fr} .brow{grid-template-columns:96px 1fr 52px} .wrap{padding:0 16px} }
-@media (prefers-reduced-motion:reduce){ .reveal{opacity:1;transform:none;transition:none} .scroll i{animation:none} }
+@media (prefers-reduced-motion:reduce){ .reveal{opacity:1;transform:none;transition:none} .scroll i,.ico,.ico .tr{animation:none} }
 </style>
 </head>
 <body>
@@ -178,18 +193,23 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;color:var(--muted);f
 
 <main>
   <!-- HERO -->
-  <div class="hero wrap">
-    <canvas id="rig" aria-label="Wireframe of a subsea structure being scanned by an ROV"></canvas>
-    <div class="eyebrow reveal"><b>●</b>Final Year Project · BS Computer Science</div>
-    <h1 class="reveal">See the hull clearly.<br><span class="accent">Trust what you see.</span></h1>
-    <p class="reveal">SUBSEA SOLUTION turns murky ROV video into inspection evidence: the original is preserved,
-      every frame is measured, enhancement is applied only where it helps, and defects are located, graded and ranked.</p>
-    <div class="cta reveal">
-      <a class="pill primary" href="http://localhost:8501" target="_blank" rel="noopener">Open the dashboard <span class="arr">→</span></a>
-      <a class="pill ghost" href="#approach">How it works</a>
+  <section id="hero" style="padding:0">
+    <div class="stage-hero" id="stageHero">
+      <canvas id="scene" aria-label="Glowing wireframe of an offshore platform scanned by drones above water and an ROV below it"></canvas>
+      <div class="heroText" id="heroText">
+        <div class="eyebrow"><b>●</b>Final Year Project · BS Computer Science</div>
+        <h1>See the hull clearly.<br><span class="accent">Trust what you see.</span></h1>
+        <p>SUBSEA SOLUTION turns murky ROV video into inspection evidence: the original is preserved, every frame is
+          measured, enhancement is applied only where it helps, and defects are located, graded and ranked.</p>
+        <div class="cta">
+          <a class="pill primary" href="http://localhost:8501" target="_blank" rel="noopener">Open the dashboard <span class="arr">→</span></a>
+          <a class="pill ghost" href="#approach">How it works</a>
+        </div>
+      </div>
+      <div class="logoCap" id="logoCap"><b>SUBSEA</b>SOLUTION</div>
+      <div class="scroll" id="scrollHint">SCROLL<i></i></div>
     </div>
-    <div class="scroll">SCROLL<i></i></div>
-  </div>
+  </section>
 
   <!-- STAGES -->
   <section id="approach">
@@ -307,15 +327,15 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;color:var(--muted);f
   </section>
 
   <!-- WHO -->
-  <section>
+  <section id="who">
     <div class="wrap reveal">
       <div class="eyebrow"><b>05</b>Who it is for</div>
       <h2>Built for the people <span class="accent">who sign off.</span></h2>
       <div class="cards">
-        <div class="card"><div class="n">01</div><h4>Integrity engineers</h4><p>Where is the corrosion, how large is it, and how has the grade been reached?</p></div>
-        <div class="card"><div class="n">02</div><h4>Inspection planners</h4><p>A ranked worklist to export, instead of a folder of video.</p></div>
-        <div class="card"><div class="n">03</div><h4>ROV operators</h4><p>Which clips were unusable, and why: blur, exposure, haze or motion.</p></div>
-        <div class="card"><div class="n">04</div><h4>Reviewers</h4><p>The original is kept, every step is logged, every number can be reproduced.</p></div>
+        <div class="card" data-ico="hull"><div class="n">01</div><h4>Integrity engineers</h4><p>Where is the corrosion, how large is it, and how has the grade been reached?</p></div>
+        <div class="card" data-ico="doc"><div class="n">02</div><h4>Inspection planners</h4><p>A ranked worklist to export, instead of a folder of video.</p></div>
+        <div class="card" data-ico="rov"><div class="n">03</div><h4>ROV operators</h4><p>Which clips were unusable, and why: blur, exposure, haze or motion.</p></div>
+        <div class="card" data-ico="lens"><div class="n">04</div><h4>Reviewers</h4><p>The original is kept, every step is logged, every number can be reproduced.</p></div>
       </div>
     </div>
   </section>
@@ -419,84 +439,280 @@ function drawSea(t) {
   }
 }
 
-/* ---------- hero: wireframe subsea jacket structure + ROV scan, tilts with the mouse ---------- */
-const rig = document.getElementById('rig'), rx = rig.getContext('2d');
-let RW, RH;
-function sizeRig() { const r = rig.getBoundingClientRect(); RW = r.width; RH = r.height;
-  rig.width = RW * DPR; rig.height = RH * DPR; rx.setTransform(DPR, 0, 0, DPR, 0, 0); }
-sizeRig(); addEventListener('resize', sizeRig);
-// build a 4-leg jacket: legs, horizontal frames, X-braces, a deck, two conductor pipes
-const P = [], L = [];
-function pt(x, y, z) { P.push([x, y, z]); return P.length - 1; }
-const levels = 6, base = 1.25, top = .62;
-const ring = [];
-for (let k = 0; k <= levels; k++) {
-  const s = base + (top - base) * k / levels, y = -1 + 2.0 * k / levels;
-  ring.push([[-s, y, -s], [s, y, -s], [s, y, s], [-s, y, s]].map(p => pt(...p)));
+/* ---------- hero scene ----------
+   1. a glowing wireframe offshore platform (procedurally modelled, drawn ONCE per size into an offscreen
+      "plate", like a photograph), legs continuing below the waterline;
+   2. live layers: drones with flickering spotlights, an ROV with its lamp under water, water shimmer;
+   3. ~450 outlined triangles that scroll-assemble into the SUBSEA emblem (sonar arcs over a wave);
+   4. click = sonar pulse rings + a short-lived constellation, and nearby triangles are pushed away. */
+const stageHero = document.getElementById('stageHero'), heroSec = document.getElementById('hero');
+const scene = document.getElementById('scene'), cx = scene.getContext('2d');
+const heroText = document.getElementById('heroText'), logoCap = document.getElementById('logoCap'),
+      scrollHint = document.getElementById('scrollHint');
+let SW = 0, SH = 0, plate = null, plateMargin = 50;
+const CAM = {yaw: -.6, pitch: .06, dist: 30, fov: 1.1};
+function w2s(x, y, z) {
+  const cy = Math.cos(CAM.yaw), sy = Math.sin(CAM.yaw), cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch);
+  const X = x * cy - z * sy; let Z = x * sy + z * cy;
+  const Y = y * cp - Z * sp; Z = y * sp + Z * cp + CAM.dist;
+  const f = Math.min(SH, SW * .62) * CAM.fov / Z;
+  return [SW * .5 + X * f, SH * .5 - (Y - 8.6) * f, Z];
 }
-for (let k = 0; k <= levels; k++) for (let i = 0; i < 4; i++) {
-  L.push([ring[k][i], ring[k][(i + 1) % 4]]);
-  if (k < levels) { L.push([ring[k][i], ring[k + 1][i]]); L.push([ring[k][i], ring[k + 1][(i + 1) % 4]]);
-                    L.push([ring[k][(i + 1) % 4], ring[k + 1][i]]); }
+/* ---- model: list of 3D segments ---- */
+const SEG = [], NODE = [];
+const seg = (a, b, k = 1) => SEG.push([a, b, k]);
+function box(x0, x1, y0, y1, z0, z1, grid = .7, k = 1) {
+  const c = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+  [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([i, j]) => seg(c[i], c[j], k * 1.3));
+  c.forEach(p => NODE.push(p));
+  for (let x = x0 + grid; x < x1 - .05; x += grid) { seg([x, y0, z0], [x, y1, z0], k * .7); seg([x, y0, z1], [x, y1, z1], k * .5); seg([x, y1, z0], [x, y1, z1], k * .45); }
+  for (let z = z0 + grid; z < z1 - .05; z += grid) { seg([x0, y0, z], [x0, y1, z], k * .6); seg([x1, y0, z], [x1, y1, z], k * .6); }
+  for (let y = y0 + grid * .85; y < y1 - .05; y += grid * .85) { seg([x0, y, z0], [x1, y, z0], k * .55); seg([x1, y, z0], [x1, y, z1], k * .55); seg([x0, y, z0], [x0, y, z1], k * .5); }
 }
-const dk = [[-.95, 1.08, -.95], [.95, 1.08, -.95], [.95, 1.08, .95], [-.95, 1.08, .95]].map(p => pt(...p));
-for (let i = 0; i < 4; i++) { L.push([dk[i], dk[(i + 1) % 4]]); L.push([dk[i], ring[levels][i]]); }
-for (const cx of [-.25, .25]) { const a = pt(cx, -1.05, 0), b = pt(cx, 1.08, 0); L.push([a, b]); }
-// surface points sampled along members (they light up when the scan passes)
-const S = [];
-for (const [a, b] of L) for (let u = .1; u < 1; u += .18) {
-  const A = P[a], B = P[b]; S.push({p: [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u, A[2] + (B[2] - A[2]) * u], hit: 0});
-}
-let yaw = .6, pitch = -.18;
-function proj([x, y, z]) {
-  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  let X = x * cy - z * sy, Z = x * sy + z * cy, Y = y * cp - Z * sp; Z = y * sp + Z * cp;
-  const f = 3.6 / (3.6 + Z), sc = Math.min(RW, RH * 1.9) * .155;
-  return [RW / 2 + X * sc * f, RH * .5 - Y * sc * f, Z, f];
-}
-function drawRig(t) {
-  rx.clearRect(0, 0, RW, RH);
-  const tyaw = .6 + (mouse.x / W - .5) * .9 + (reduce ? 0 : t / 26000), tpitch = -.18 + (mouse.y / H - .5) * .35;
-  yaw += (tyaw - yaw) * .05; pitch += (tpitch - pitch) * .05;
-  // water line
-  const wl = proj([0, 1.0, 0])[1];
-  rx.strokeStyle = 'rgba(0,180,216,.18)'; rx.setLineDash([3, 7]); rx.beginPath(); rx.moveTo(0, wl - 4); rx.lineTo(RW, wl - 4); rx.stroke(); rx.setLineDash([]);
-  for (const [a, b] of L) {
-    const A = proj(P[a]), B = proj(P[b]), depth = (A[3] + B[3]) / 2;
-    rx.strokeStyle = `rgba(150,200,235,${.12 + .32 * (depth - .7)})`; rx.lineWidth = .8 + depth * .4;
-    rx.beginPath(); rx.moveTo(A[0], A[1]); rx.lineTo(B[0], B[1]); rx.stroke();
+function lattice(a, b, w0, w1, n, k = 1) {   // square lattice tower/boom from a to b, widths w0 -> w1
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz);
+  const u = [dx / L, dy / L, dz / L];
+  let v = Math.abs(u[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
+  const p = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const pl = Math.hypot(...p); p[0] /= pl; p[1] /= pl; p[2] /= pl;
+  const q = [u[1] * p[2] - u[2] * p[1], u[2] * p[0] - u[0] * p[2], u[0] * p[1] - u[1] * p[0]];
+  const ring = t => { const w = (w0 + (w1 - w0) * t) / 2, c = [a[0] + dx * t, a[1] + dy * t, a[2] + dz * t];
+    return [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([s, r]) => [c[0] + (p[0] * s + q[0] * r) * w, c[1] + (p[1] * s + q[1] * r) * w, c[2] + (p[2] * s + q[2] * r) * w]); };
+  let prev = ring(0);
+  for (let i = 1; i <= n; i++) {
+    const cur = ring(i / n);
+    for (let j = 0; j < 4; j++) { seg(prev[j], cur[j], k * 1.2); seg(cur[j], cur[(j + 1) % 4], k * .8); seg(prev[j], cur[(j + 1) % 4], k * .55); if (i % 3 === 0 && j % 2 === 0) NODE.push(cur[j]); }
+    prev = cur;
   }
-  // ROV orbit + scan cone
-  const a = reduce ? 1 : t / 3200, rp = [Math.cos(a) * 2.25, -.25 + Math.sin(t / 2300) * .45, Math.sin(a) * 2.25];
-  const R = proj(rp), dir = Math.atan2(-rp[2], -rp[0]);
-  for (const s of S) {
-    const dx = s.p[0] - rp[0], dz = s.p[2] - rp[2], dy = s.p[1] - rp[1];
-    let da = Math.atan2(dz, dx) - dir; da = Math.atan2(Math.sin(da), Math.cos(da));
-    if (Math.abs(da) < .16 && Math.abs(dy) < .5) s.hit = 1;
-    s.hit *= .968;
-    if (s.hit > .03) { const q = proj(s.p); rx.fillStyle = `rgba(0,200,235,${s.hit * .9})`;
-      rx.beginPath(); rx.arc(q[0], q[1], 1.4 + s.hit * 1.6, 0, 6.283); rx.fill(); }
+}
+function circle(c, r, n, k = 1) {
+  let prev = null;
+  for (let i = 0; i <= n; i++) { const a = i / n * 6.2832, p = [c[0] + Math.cos(a) * r, c[1], c[2] + Math.sin(a) * r];
+    if (prev) seg(prev, p, k); if (i % 4 === 0) { seg(c, p, k * .45); NODE.push(p); } prev = p; }
+}
+(function buildPlatform() {
+  // jacket: 4 battered legs from the seabed (y=-14) to the deck (y=7), frames and X-bracing
+  const lv = [-14, -9, -4.5, 0, 3.6, 7];
+  const leg = y => { const t = (y + 14) / 21, s = 1 - .22 * t; return [[-6 * s, -4.4 * s], [6 * s, -4.4 * s], [6 * s, 4.4 * s], [-6 * s, 4.4 * s]]; };
+  for (let i = 0; i < lv.length; i++) {
+    const r = leg(lv[i]).map(([x, z]) => [x, lv[i], z]);
+    for (let j = 0; j < 4; j++) { seg(r[j], r[(j + 1) % 4], 1.1); NODE.push(r[j]); }
+    if (i) { const pr = leg(lv[i - 1]).map(([x, z]) => [x, lv[i - 1], z]);
+      for (let j = 0; j < 4; j++) { seg(pr[j], r[j], 1.6); seg(pr[j], r[(j + 1) % 4], .8); seg(pr[(j + 1) % 4], r[j], .8); } }
   }
-  const c1 = proj([rp[0] + Math.cos(dir - .28) * 2.6, rp[1] + .6, rp[2] + Math.sin(dir - .28) * 2.6]);
-  const c2 = proj([rp[0] + Math.cos(dir + .28) * 2.6, rp[1] - .6, rp[2] + Math.sin(dir + .28) * 2.6]);
-  const cone = rx.createRadialGradient(R[0], R[1], 2, R[0], R[1], Math.hypot(c1[0] - R[0], c1[1] - R[1]));
-  cone.addColorStop(0, 'rgba(0,180,216,.32)'); cone.addColorStop(1, 'rgba(0,180,216,0)');
-  rx.fillStyle = cone; rx.beginPath(); rx.moveTo(R[0], R[1]); rx.lineTo(c1[0], c1[1]); rx.lineTo(c2[0], c2[1]); rx.fill();
-  // ROV body
-  rx.save(); rx.translate(R[0], R[1]); const k = R[3] * 1.1;
-  rx.strokeStyle = '#E8EEF6'; rx.lineWidth = 1.2; rx.fillStyle = 'rgba(6,21,40,.9)';
-  rx.beginPath(); rx.roundRect(-13 * k, -8 * k, 26 * k, 16 * k, 3 * k); rx.fill(); rx.stroke();
-  rx.strokeStyle = '#00B4D8'; rx.beginPath(); rx.moveTo(-13 * k, -3 * k); rx.lineTo(13 * k, -3 * k); rx.stroke();
-  rx.fillStyle = '#00B4D8'; rx.beginPath(); rx.arc(0, 2 * k, 2.4 * k, 0, 6.283); rx.fill();
-  rx.restore();
-  // tether to surface
-  rx.strokeStyle = 'rgba(232,238,246,.25)'; rx.beginPath(); rx.moveTo(R[0], R[1] - 8);
-  rx.quadraticCurveTo(R[0] + 30, (R[1] + wl) / 2, R[0] + 10, wl - 4); rx.stroke();
+  for (const x of [-1.2, 0, 1.2]) seg([x, -14, .5], [x, 7, .5], .7);              // conductors
+  box(-8.5, 8.5, 7, 8.6, -5.5, 5.5, .8, 1);                                           // cellar deck
+  box(-8, 8, 8.6, 10.6, -5.2, 5.2, .75, 1);                                           // main deck
+  box(-7.5, -2.5, 10.6, 14.2, -4.8, -.4, .6, .9);                                      // modules
+  box(-1.8, 3, 10.6, 13, -4.8, -1.2, .6, .9);
+  box(3.6, 7.6, 10.6, 13.8, -4.2, 1.4, .6, .9);
+  box(-7, -2.8, 10.6, 12.6, .4, 4.8, .6, .85);
+  box(-2, 2.6, 10.6, 12, .2, 4.6, .55, .8);
+  lattice([.4, 10.6, 1.6], [.4, 19.5, 1.6], 3.2, .8, 8, 1.05);                         // derrick
+  lattice([-6.8, 14.2, -4], [-13.5, 19.2, -6.5], 1.1, .45, 12, .9);                    // crane 1
+  lattice([6.2, 13.8, 3.6], [9, 18.6, 7], 1, .4, 9, .85);                        // crane 2
+  circle([9.6, 12.4, -3.8], 3.6, 44, .9);                                               // helideck + struts
+  for (const [x, z] of [[7, -2], [7, -5.6], [11.6, -6.2], [12, -1.6]]) seg([x, 12.4, z], [x > 9 ? 8 : 7, 8.6, z * .9], .7);
+  for (let i = 0; i < 8; i++) seg([-8 + i * 2.2, 8.6, -5.2], [-8 + i * 2.2, 10.6, -5.2], .6);
+})();
+function renderPlate() {
+  plate = document.createElement('canvas');
+  const PW = SW + plateMargin * 2, PH = SH + plateMargin * 2;
+  plate.width = PW * DPR; plate.height = PH * DPR;
+  const g = plate.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, plateMargin * DPR, plateMargin * DPR);
+  g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  const proj = SEG.map(([a, b, k]) => [w2s(...a), w2s(...b), k, (a[1] + b[1]) / 2]);
+  for (const pass of [0, 1]) {
+    for (const [A, B, k, ym] of proj) {
+      const under = ym < 0, depthA = Math.max(.3, 1 - (A[2] - 22) / 24);
+      const a = (pass ? .36 : .075) * k * depthA * (under ? .34 : 1);
+      g.strokeStyle = under ? `rgba(70,200,230,${a})` : `rgba(${pass ? '120,175,255' : '60,120,255'},${a})`;
+      g.lineWidth = pass ? .9 : 3.6;
+      g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke();
+    }
+  }
+  // glowing nodes
+  for (const p of NODE) {
+    if ((p[0] * 7.3 + p[1] * 3.1 + p[2] * 5.7) % 1.7 > .9) continue;
+    const s = w2s(...p), under = p[1] < 0, r = under ? 1 : 1.5;
+    const gr = g.createRadialGradient(s[0], s[1], 0, s[0], s[1], r * 3);
+    gr.addColorStop(0, under ? 'rgba(120,230,250,.45)' : 'rgba(215,235,255,.95)'); gr.addColorStop(1, 'rgba(80,150,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(s[0], s[1], r * 3, 0, 6.2832); g.fill();
+  }
+  // water: darken below the waterline, reflection streaks on the surface
+  const wl = w2s(0, 0, 0)[1];
+  g.globalCompositeOperation = 'source-over';
+  const water = g.createLinearGradient(0, wl, 0, SH + plateMargin);
+  water.addColorStop(0, 'rgba(3,12,28,.25)'); water.addColorStop(1, 'rgba(2,9,20,.7)');
+  g.fillStyle = water; g.fillRect(-plateMargin, wl, PW, PH);
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 520; i++) {
+    const x = Math.random() * PW - plateMargin, dy = Math.random() ** 2 * 26, len = 6 + Math.random() * 30;
+    const near = Math.max(0, 1 - Math.abs(x - SW * .5) / (SW * .45));
+    g.strokeStyle = `rgba(110,170,255,${(.05 + .22 * near) * (1 - dy / 30)})`; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, wl + dy); g.lineTo(x + len, wl + dy); g.stroke();
+  }
+}
+/* ---- live elements ---- */
+const DRONES = [[.16, .17, 1.15], [.37, .3, .7], [.63, .21, .85], [.84, .19, 1.05]].map(([x, y, s], i) => ({x, y, s, ph: i * 1.7}));
+function drawDrone(d, t, ox, oy) {
+  const x = d.x * SW + ox * .6 + Math.sin(t / 1300 + d.ph) * 6, y = d.y * SH + oy * .6 + Math.sin(t / 900 + d.ph) * 4, s = d.s * Math.min(SW, 1600) / 1500;
+  // spotlight
+  const tx = SW * .5 + (d.x - .5) * SW * .45, ty = SH * .52, flick = .8 + .2 * Math.sin(t / 170 + d.ph * 3);
+  const beam = cx.createLinearGradient(x, y, tx, ty);
+  beam.addColorStop(0, `rgba(120,190,255,${.34 * flick})`); beam.addColorStop(1, 'rgba(80,150,255,0)');
+  cx.fillStyle = beam; cx.beginPath(); cx.moveTo(x - 4 * s, y + 4 * s); cx.lineTo(x + 4 * s, y + 4 * s);
+  cx.lineTo(tx + 70 * s, ty); cx.lineTo(tx - 70 * s, ty); cx.closePath(); cx.fill();
+  // body: X-frame and four rotors (wireframe, glowing)
+  cx.save(); cx.translate(x, y); cx.scale(s, s);
+  cx.shadowColor = 'rgba(120,190,255,.9)'; cx.shadowBlur = 8;
+  cx.strokeStyle = 'rgba(190,220,255,.85)'; cx.lineWidth = 1.1;
+  cx.beginPath(); cx.moveTo(-26, -9); cx.lineTo(26, 9); cx.moveTo(-26, 9); cx.lineTo(26, -9); cx.stroke();
+  cx.beginPath(); cx.roundRect(-8, -4, 16, 8, 2); cx.stroke();
+  for (const [rx, ry] of [[-26, -9], [26, 9], [-26, 9], [26, -9]]) {
+    cx.beginPath(); cx.ellipse(rx, ry, 14, 3.6, 0, 0, 6.2832); cx.stroke();
+    cx.beginPath(); cx.moveTo(rx - 13 * Math.cos(t / 40), ry); cx.lineTo(rx + 13 * Math.cos(t / 40), ry); cx.stroke();
+  }
+  cx.restore();
+}
+function drawROV(t, ox, oy) {
+  const a = reduce ? .4 : t / 7000, wp = [Math.cos(a) * 9.5, -3.4 + Math.sin(t / 3100) * .8, Math.sin(a) * 7];
+  const s = w2s(...wp), x = s[0] + ox, y = s[1] + oy, k = 34 / s[2];
+  const lamp = cx.createRadialGradient(x, y, 2, x, y, 130 * k);
+  lamp.addColorStop(0, 'rgba(0,200,235,.35)'); lamp.addColorStop(1, 'rgba(0,180,216,0)');
+  const dir = Math.cos(a) > 0 ? -1 : 1;
+  cx.fillStyle = lamp; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + dir * 150 * k, y - 46 * k); cx.lineTo(x + dir * 150 * k, y + 46 * k); cx.fill();
+  cx.save(); cx.translate(x, y); cx.scale(k, k);
+  cx.shadowColor = 'rgba(0,200,235,.9)'; cx.shadowBlur = 7; cx.strokeStyle = 'rgba(160,235,250,.9)'; cx.lineWidth = 1.2;
+  cx.beginPath(); cx.roundRect(-15, -9, 30, 18, 3); cx.stroke(); cx.beginPath(); cx.moveTo(-15, -3); cx.lineTo(15, -3); cx.stroke();
+  cx.fillStyle = '#00B4D8'; cx.beginPath(); cx.arc(dir * 10, 3, 2.6, 0, 6.2832); cx.fill();
+  cx.restore();
+  const surf = w2s(wp[0] * .6, 0, wp[2] * .6);
+  cx.strokeStyle = 'rgba(160,220,240,.18)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(x, y - 9 * k);
+  cx.quadraticCurveTo(x + 40 * k, (y + surf[1]) / 2, surf[0] + ox, surf[1] + oy); cx.stroke();
+}
+/* ---- emblem particles: sample our logo (same geometry as the nav SVG, 32x32 units) ---- */
+function logoPoint() {
+  const r = Math.random();
+  if (r < .33) { const t = Math.PI + .529 + Math.random() * (Math.PI - 1.058); return [16 + 11 * Math.cos(t), 18.05 + 11 * Math.sin(t)]; }
+  if (r < .6) { const t = Math.PI + .43 + Math.random() * (Math.PI - .86); return [16 + 6.6 * Math.cos(t), 17.35 + 6.6 * Math.sin(t)]; }
+  if (r < .67) { const a = Math.random() * 6.2832, d = Math.sqrt(Math.random()) * 1.9; return [16 + d * Math.cos(a), 16.6 + d * Math.sin(a)]; }
+  if (r < .91) { const x = 5 + Math.random() * 21.5; return [x, 21.5 - 1.25 * Math.abs(Math.sin(Math.PI * (x - 5) / 6.5))]; }
+  const a = Math.random() * 6.2832; return [16 + 14.5 * Math.cos(a), 16 + 14.5 * Math.sin(a)];
+}
+const TRI_COL = ['#7EE0FA', '#00B4D8', 'rgba(232,238,246,.9)', 'rgba(140,160,185,.75)', '#7EE0FA'];
+let TRI = [];
+function makeTriangles() {
+  const n = SW < 700 ? 280 : 560;
+  TRI = Array.from({length: n}, () => {
+    const [lx, ly] = logoPoint();
+    return {lx, ly, sx: .3 + Math.random() * .4, sy: .1 + Math.random() * .4, ph: Math.random() * 6.28,
+      size: 3 + Math.random() * 4.5, rot: Math.random() * 6.28, col: TRI_COL[(Math.random() * TRI_COL.length) | 0],
+      delay: Math.random() * .35, vx: 0, vy: 0, ox: 0, oy: 0};
+  });
+}
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3);
+function drawTriangles(t, p) {
+  const sc = Math.min(SW, SH) * .52 / 32, ox0 = SW * .5 - 16 * sc, oy0 = SH * .44 - 16 * sc;
+  for (const q of TRI) {
+    const k = ease((p - .1 - q.delay * .5) / .55);
+    const fx = q.sx * SW + Math.sin(t / 2400 + q.ph) * 14, fy = q.sy * SH + Math.cos(t / 2900 + q.ph) * 10;
+    const tx = ox0 + q.lx * sc, ty = oy0 + q.ly * sc;
+    let x = fx + (tx - fx) * k, y = fy + (ty - fy) * k;
+    // hover push + click impulse (spring back)
+    const dx = x - mouse.x, dy = y - mouse.y, d = Math.hypot(dx, dy);
+    if (d < 110 && d > .1) { q.vx += dx / d * (110 - d) * .012; q.vy += dy / d * (110 - d) * .012; }
+    q.vx += -q.ox * .04; q.vy += -q.oy * .04; q.vx *= .86; q.vy *= .86; q.ox += q.vx; q.oy += q.vy;
+    x += q.ox; y += q.oy;
+    const alpha = (.12 + .88 * k) * (k < .02 ? .35 + .65 * Math.sin(t / 900 + q.ph) ** 2 : 1);
+    const s = q.size * (1 + .25 * k), r = q.rot * (1 - k) + (reduce ? 0 : Math.sin(t / 1800 + q.ph) * .15);
+    cx.save(); cx.translate(x, y); cx.rotate(r); cx.globalAlpha = alpha;
+    cx.strokeStyle = q.col; cx.lineWidth = 1.15;
+    cx.beginPath(); cx.moveTo(0, -s); cx.lineTo(s * .87, s * .5); cx.lineTo(-s * .87, s * .5); cx.closePath(); cx.stroke();
+    cx.restore();
+  }
+  cx.globalAlpha = 1;
+}
+/* ---- click: sonar rings + constellation + impulse ---- */
+const PULSES = [];
+stageHero.addEventListener('pointerdown', e => {
+  if (e.target.closest('a,button')) return;
+  const r = scene.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const pts = Array.from({length: 12}, () => { const a = Math.random() * 6.28, d = 40 + Math.random() * 190; return [x + Math.cos(a) * d, y + Math.sin(a) * d]; });
+  PULSES.push({x, y, t: performance.now(), pts});
+  pulseKick = {x, y, until: performance.now() + 450};   // drawScene pushes nearby triangles away
+});
+let pulseKick = null;
+function drawPulses(now) {
+  for (let i = PULSES.length - 1; i >= 0; i--) {
+    const P = PULSES[i], age = (now - P.t) / 1000;
+    if (age > 2.2) { PULSES.splice(i, 1); continue; }
+    for (let j = 0; j < 3; j++) {
+      const a = age - j * .18; if (a <= 0 || a > 1.7) continue;
+      cx.strokeStyle = `rgba(0,180,216,${.6 * (1 - a / 1.7)})`; cx.lineWidth = 1.3;
+      cx.beginPath(); cx.arc(P.x, P.y, 14 + a * 250 * (1 + j * .25), 0, 6.2832); cx.stroke();
+    }
+    const fade = Math.max(0, 1 - age / 1.8);
+    cx.strokeStyle = `rgba(130,200,240,${.28 * fade})`; cx.fillStyle = `rgba(190,230,255,${.8 * fade})`; cx.lineWidth = 1;
+    cx.beginPath(); P.pts.forEach(([px, py], k) => { const [nx, ny] = P.pts[(k + 3) % P.pts.length]; cx.moveTo(px, py); cx.lineTo(nx, ny); }); cx.stroke();
+    P.pts.forEach(([px, py]) => { cx.beginPath(); cx.arc(px, py, 1.6, 0, 6.2832); cx.fill(); });
+  }
+}
+function sizeScene() {
+  const r = stageHero.getBoundingClientRect(); SW = r.width; SH = r.height;
+  scene.width = SW * DPR; scene.height = SH * DPR; cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  renderPlate(); makeTriangles();
+}
+sizeScene(); addEventListener('resize', () => { clearTimeout(sizeScene._t); sizeScene._t = setTimeout(sizeScene, 150); });
+const FORCED_P = new URLSearchParams(location.search).get('p');   // ?p=0.8 freezes the scroll state (screenshots)
+function heroProgress() {
+  if (FORCED_P !== null) return Math.max(0, Math.min(1, +FORCED_P));
+  const r = heroSec.getBoundingClientRect(), total = heroSec.offsetHeight - innerHeight;
+  return Math.max(0, Math.min(1, -r.top / (total * .8)));
+}
+function drawScene(t) {
+  const p = heroProgress(), now = performance.now();
+  // headline blurs away as the emblem assembles; caption appears at the end
+  heroText.style.opacity = Math.max(0, 1 - p * 2.4);
+  heroText.style.filter = `blur(${(p * 18).toFixed(1)}px)`;
+  heroText.style.transform = `translateY(${(-p * 40).toFixed(1)}px)`;
+  heroText.style.pointerEvents = p > .35 ? 'none' : '';
+  logoCap.style.opacity = Math.max(0, Math.min(1, (p - .72) * 4));
+  scrollHint.style.opacity = Math.max(0, 1 - p * 5);
+  if (pulseKick && now < pulseKick.until) for (const q of TRI) {
+    const sc = Math.min(SW, SH) * .52 / 32, k = ease((p - .1 - q.delay * .5) / .55);
+    const x = (q.sx * SW) + ((SW * .5 - 16 * sc + q.lx * sc) - q.sx * SW) * k, y = (q.sy * SH) + ((SH * .44 - 16 * sc + q.ly * sc) - q.sy * SH) * k;
+    const dx = x - pulseKick.x, dy = y - pulseKick.y, d = Math.hypot(dx, dy);
+    if (d < 240 && d > .1) { q.vx += dx / d * (240 - d) * .02; q.vy += dy / d * (240 - d) * .02; }
+  }
+  const ox = -(mouse.x / innerWidth - .5) * 34, oy = -(mouse.y / innerHeight - .5) * 22;
+  const bg = cx.createLinearGradient(0, 0, 0, SH);
+  bg.addColorStop(0, '#0B2246'); bg.addColorStop(.62, '#0A1F3C'); bg.addColorStop(1, '#040f1f');
+  cx.fillStyle = bg; cx.fillRect(0, 0, SW, SH);
+  const glow = cx.createRadialGradient(SW * .5, SH * .42, 10, SW * .5, SH * .42, SW * .55);
+  glow.addColorStop(0, 'rgba(40,110,220,.16)'); glow.addColorStop(1, 'rgba(40,110,220,0)');
+  cx.fillStyle = glow; cx.fillRect(0, 0, SW, SH);
+  cx.globalAlpha = 1 - p * .45;
+  cx.drawImage(plate, -plateMargin + ox, -plateMargin + oy, SW + plateMargin * 2, SH + plateMargin * 2);
+  cx.globalAlpha = 1;
+  // shimmer on the water
+  const wl = w2s(0, 0, 0)[1] + oy;
+  if (!reduce) for (let i = 0; i < 26; i++) {
+    const x = (i * 97.13 + t * .02 * (i % 3 + 1)) % (SW + 80) - 40, yy = wl + ((i * 37) % 22);
+    cx.strokeStyle = `rgba(150,200,255,${.08 + .1 * Math.sin(t / 400 + i) ** 2})`;
+    cx.beginPath(); cx.moveTo(x, yy); cx.lineTo(x + 18 + (i % 5) * 6, yy); cx.stroke();
+  }
+  DRONES.forEach(d => drawDrone(d, t, ox, oy));
+  drawROV(t, ox, oy);
+  drawTriangles(t, p);
+  drawPulses(now);
 }
 
 function loop(t) {
   mouse.x += (mouse.tx - mouse.x) * .08; mouse.y += (mouse.ty - mouse.y) * .08;
-  drawSea(t); if (rig.getBoundingClientRect().bottom > 0) drawRig(t);
+  const hr = heroSec.getBoundingClientRect();
+  if (hr.bottom > 0) drawScene(t);
+  if (hr.bottom < innerHeight + 40) drawSea(t);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -562,6 +778,22 @@ new IntersectionObserver((es, o) => es.forEach(e => { if (!e.isIntersecting) ret
       el.innerHTML = `${el.dataset.pre}${x.toFixed(dp)}<span class="u">${el.dataset.u}</span>`; if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step); }); }), {threshold: .4}).observe(document.getElementById('stats'));
 
+
+/* ---------- glowing line icons (own shapes): faint detail + outline + a bright dash travelling around it ---------- */
+const ICONS = {
+  hull: ['M2,20 L62,20 L55,42 L9,42 Z', 'M14,20 L14,11 L30,11 L30,20 M38,20 L38,6 L42,6 L42,20 M6,31 L58,31'],
+  doc:  ['M12,2 L42,2 L52,12 L52,46 L12,46 Z', 'M42,2 L42,12 L52,12 M20,20 L44,20 M20,28 L44,28 M20,36 L34,36'],
+  rov:  ['M8,12 L52,12 L58,19 L58,33 L52,40 L8,40 L4,33 L4,19 Z', 'M4,26 L58,26 M14,12 L14,6 L22,6 L22,12 M40,12 L40,6 L48,6 L48,12 M30,40 L30,46'],
+  lens: ['M27,4 A17,17 0 1 1 26.9,4 Z', 'M39,33 L54,46 M18,21 A10,10 0 0 1 27,14'],
+};
+document.querySelectorAll('.card[data-ico]').forEach((card, i) => {
+  const [outline, detail] = ICONS[card.dataset.ico], delay = `animation-delay:${-i * 1.3}s`;
+  card.insertAdjacentHTML('afterbegin', `<svg class="ico" viewBox="0 0 64 48" fill="none" aria-hidden="true" style="${delay}">
+    <path d="${detail}" stroke="rgba(255,255,255,.28)" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${outline}" stroke="rgba(255,255,255,.5)" stroke-width="1.5" stroke-linejoin="round"/>
+    <path class="tr" d="${outline}" pathLength="100" stroke="#00B4D8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" style="opacity:.7;filter:blur(3px);${delay}"/>
+    <path class="tr" d="${outline}" pathLength="100" stroke="#7EE0FA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="${delay}"/></svg>`);
+});
 /* ---------- findings table (real rows) ---------- */
 const sevC = {Light: '#4F8EF7', Moderate: '#F5B841', Heavy: '#EF5350'}, priC = {P1: '#EF5350', P2: '#F5B841', P3: '#4F8EF7'};
 const F = D.findings || {top: []};
