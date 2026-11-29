@@ -34,7 +34,7 @@ from ..enhance.branches import all_branches
 from ..paths import WORKSPACE
 from ..provenance import software_versions, utc_now, write_json
 from ..quality.uw_metrics import uciqe, uiqm
-from .datasets import DATASETS, split_fingerprint, test_split
+from .datasets import DATASETS, split_fingerprint, test_split, val_split
 from .metrics import all_reference_metrics
 
 METRICS = ["psnr", "ssim", "lpips", "ciede2000", "uciqe", "uiqm",
@@ -52,10 +52,10 @@ def _label(img, text, width=256):
 
 def evaluate_paired(dataset: str = "lsui", n: int = 400, seed: int = 0,
                     branch_names: list[str] | None = None, cfg: PipelineConfig | None = None,
-                    n_examples: int = 12, progress: Callable[[str], None] = print) -> dict:
+                    n_examples: int = 12, progress: Callable[[str], None] = print, split: str = "test") -> dict:
     cfg = cfg or PipelineConfig()
     ds = DATASETS[dataset]
-    names = test_split(ds, n, seed)
+    names = test_split(ds, n, seed) if split == "test" else val_split(ds, n, seed=1, test_n=n, test_seed=seed)
     from ..enhance.selector import SelectiveBranch
     pool = all_branches(cfg.enhance)
     pool.append(SelectiveBranch(cfg.enhance, cfg, pool))  # the approach's per-image selection rule
@@ -63,7 +63,7 @@ def evaluate_paired(dataset: str = "lsui", n: int = 400, seed: int = 0,
     avail = {b.name: b.available() for b in branches}
     branches = [b for b in branches if avail[b.name][0]]
     decisions = []
-    out_root = WORKSPACE / "stage_e" / f"{dataset}_test{len(names)}"
+    out_root = WORKSPACE / "stage_e" / f"{dataset}_{split}{len(names)}"
     (out_root / "examples").mkdir(parents=True, exist_ok=True)
     started = utc_now()
     progress(f"{dataset}: {len(names)} pairs, branches {[b.name for b in branches]}")
@@ -124,7 +124,9 @@ def evaluate_paired(dataset: str = "lsui", n: int = 400, seed: int = 0,
     (out_root / "summary.md").write_text(render_markdown(dataset, ds, names, summary), encoding="utf-8")
     write_json(out_root / "run.json", {
         "dataset": dataset, "n_images": len(names), "seed": seed,
-        "split_file": f"configs/splits/{dataset}_test_{n}_seed{seed}.txt",
+        "split": split,
+        "split_file": (f"configs/splits/{dataset}_test_{n}_seed{seed}.txt" if split == "test"
+                       else f"configs/splits/{dataset}_val_{n}_seed1.txt"),
         "split_fingerprint": split_fingerprint(names),
         "branches": {b.name: b.describe() for b in branches},
         "unavailable": {k: v[1] for k, v in avail.items() if not v[0]},

@@ -47,15 +47,25 @@ catch {
     Note "dashboard started"
 }
 
-# 2. study
-$running = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "run_full_study\.ps1" }
-if ($running) { Note "study already running (PID $($running[0].ProcessId))"; exit 0 }
-if ((Test-Path $Log) -and (Select-String -Path $Log -Pattern "^=== done" -Quiet)) {
-    Note "study already finished; removing this task"
-    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+# 2. studies, in order. Each: a process pattern (is it running?), its log, the line that marks it done,
+#    and the command that (re)starts it. A study is only started when the one before it is done.
+$Python = Join-Path (Split-Path $Uwinspect -Parent) "python.exe"
+$Studies = @(
+    @{ Name = "full study"; Match = "run_full_study\.ps1"; Log = $Log; Done = "^=== done";
+       Cmd = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_full_study.ps1 -SkipBaseRegimes -SkipPrepare -Epochs 40 -Uwinspect `"$Uwinspect`"" }
+    # Long GPU studies are added here only after they are approved. The Phase 0 screening was put on hold
+    # on 30 Nov 2026 until the dataset survey is done (docs/DATASET_SURVEY.md, section 6).
+)
+foreach ($s in $Studies) {
+    $running = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match $s.Match }
+    if ($running) { Note "$($s.Name) already running (PID $($running[0].ProcessId))"; exit 0 }
+    if ((Test-Path $s.Log) -and (Select-String -Path $s.Log -Pattern $s.Done -Quiet)) { Note "$($s.Name) finished"; continue }
+    if (Test-Path $s.Log) {
+        $stem = [IO.Path]::GetFileNameWithoutExtension($s.Log)
+        Rename-Item $s.Log ($stem + "_" + (Get-Date -Format "yyyyMMdd_HHmmss") + ".log")
+    }
+    Start-Detached "cmd.exe /c `"$($s.Cmd) > `"$($s.Log)`" 2>&1`""
+    Note "$($s.Name) restarted"
     exit 0
 }
-if (Test-Path $Log) { Rename-Item $Log ("full_study_" + (Get-Date -Format "yyyyMMdd_HHmmss") + ".log") }
-Start-Detached ("cmd.exe /c `"powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_full_study.ps1 " +
-                "-SkipBaseRegimes -SkipPrepare -Epochs 40 -Uwinspect `"$Uwinspect`" > `"$Log`" 2>&1`"")
-Note "study restarted"
+Note "all studies finished; nothing to restart (the task stays installed to restart the dashboard)"

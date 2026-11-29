@@ -66,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     pp.add_argument("--n", type=int, default=400)
     pp.add_argument("--seed", type=int, default=0)
     pp.add_argument("--branches")
+    pp.add_argument("--split", choices=["test", "val"], default="test")
     pp.add_argument("--config")
 
     pdet = sub.add_parser("detector", help="Phase 7: LIACi defect segmentation study")
@@ -78,6 +79,17 @@ def main(argv: list[str] | None = None) -> int:
     pdet.add_argument("--epochs", type=int, default=60)
     pdet.add_argument("--batch", type=int, default=8)
     pdet.add_argument("--seed", type=int, default=0)
+
+    pex = sub.add_parser("experiment", help="Phase 0 detector experiments (runs/phase0)")
+    pex.add_argument("action", choices=["train", "eval"])
+    pex.add_argument("--name", required=True)
+    pex.add_argument("--imgsz", type=int, default=640)
+    pex.add_argument("--batch", type=int, default=8)
+    pex.add_argument("--cls-pw", type=float, default=0.0)
+    pex.add_argument("--rfs", type=float, default=None)
+    pex.add_argument("--epochs", type=int, default=40)
+    pex.add_argument("--seed", type=int, default=0)
+    pex.add_argument("--split", choices=["val", "test"], default="val")
 
     pdash = sub.add_parser("dashboard", help="local dashboard: http://localhost:8501")
     pdash.add_argument("--port", type=int, default=8501)
@@ -126,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
         res = evaluate_paired(args.dataset, args.n, args.seed,
                               args.branches.split(",") if args.branches else None,
                               PipelineConfig.load(args.config),
-                              progress=lambda m: print(m, file=sys.stderr, flush=True))
+                              progress=lambda m: print(m, file=sys.stderr, flush=True), split=args.split)
         text = (Path(res["out"]) / "summary.md").read_text(encoding="utf-8")
         sys.stdout.buffer.write((text + "\n").encode("utf-8"))   # arrows/Greek letters on a cp1252 console
     elif args.cmd == "detector":
@@ -159,6 +171,14 @@ def main(argv: list[str] | None = None) -> int:
         else:
             from .detection.train import summary_markdown
             print(summary_markdown())
+    elif args.cmd == "experiment":
+        from .paths import use_data_drive_for_caches
+        use_data_drive_for_caches()
+        from .detection import experiments as ex
+        if args.action == "train":
+            ex.train(args.name, args.imgsz, args.batch, args.cls_pw, args.rfs, args.epochs, args.seed)
+        else:
+            print(json.dumps(ex.evaluate(args.name, args.split), indent=2))
     elif args.cmd == "dashboard":
         import os
         import subprocess

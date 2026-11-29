@@ -57,5 +57,20 @@ def test_split(ds: PairedDataset, n: int, seed: int = 0) -> list[str]:
     return chosen
 
 
+def val_split(ds: PairedDataset, n: int, seed: int = 1, test_n: int = 400, test_seed: int = 0) -> list[str]:
+    """Fixed VALIDATION subset, guaranteed disjoint from the test split. Used to design and tune
+    selection rules; the test split is only used afterwards, once."""
+    path = SPLITS_DIR / f"{ds.name}_val_{n}_seed{seed}.txt"
+    if path.is_file():
+        return path.read_text(encoding="utf-8").split()
+    test = set(test_split(ds, test_n, test_seed))
+    pool = [x for x in ds.pairs() if x not in test]
+    chosen = sorted(random.Random(seed).sample(pool, min(n, len(pool))))
+    assert not set(chosen) & test
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(chosen) + "\n", encoding="utf-8")
+    return chosen
+
+
 def split_fingerprint(names: list[str]) -> str:
     return hashlib.sha256("\n".join(names).encode()).hexdigest()[:16]

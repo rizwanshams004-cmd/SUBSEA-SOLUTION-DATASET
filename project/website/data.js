@@ -4,32 +4,37 @@ window.SUBSEA = {
    "conservative": {
     "psnr": 17.18,
     "ciede": 15.8,
-    "ms": 25
+    "ms": 22
    },
    "conservative_fusion": {
     "psnr": 18.58,
     "ciede": 14.69,
-    "ms": 55
+    "ms": 47
    },
    "original": {
     "psnr": 17.68,
     "ciede": 16.97,
-    "ms": 6
+    "ms": 5
+   },
+   "selective": {
+    "psnr": 18.26,
+    "ciede": 14.77,
+    "ms": 64
    },
    "undive": {
     "psnr": 18.57,
     "ciede": 13.81,
-    "ms": 628
+    "ms": 562
    },
    "uvenet": {
     "psnr": 20.42,
     "ciede": 11.82,
-    "ms": 153
+    "ms": 142
    },
    "uvenet_s": {
     "psnr": 19.92,
     "ciede": 12.67,
-    "ms": 23
+    "ms": 20
    }
   },
   "lsui_pairs": 400,
@@ -39,7 +44,7 @@ window.SUBSEA = {
    "selective": 0.344,
    "uvenet": 0.324
   },
-  "n_models": 6,
+  "n_models": 7,
   "findings": 916,
   "p1": 52,
   "test_images": 191
