@@ -64,6 +64,13 @@ def train_regime(name: str, enhancement: str = "conservative", model: str = "yol
     train_v = [v.format(enh=enhancement) for v in train_v]
     val_v = val_v.format(enh=enhancement)
     run = f"{name}_{enhancement}_{Path(model).stem}_s{seed}"
+    run_dir = RUNS / "detector" / run
+    if (run_dir / "eval.json").is_file():  # already finished: restarts are safe and cheap
+        print(f"{run}: already trained and evaluated, skipping")
+        return json.loads((run_dir / "eval.json").read_text(encoding="utf-8"))
+    if run_dir.exists():  # interrupted run: start clean (Ultralytics would append to results.csv)
+        import shutil
+        shutil.rmtree(run_dir)
     yaml = regime_yaml(run, train_v, val_v, val_v)
     YOLO(model).train(data=str(yaml), epochs=epochs, imgsz=imgsz, batch=batch, seed=seed,
                       deterministic=True, patience=patience, workers=2, project=str(RUNS / "detector"),
