@@ -99,3 +99,22 @@ registered in one model, 7,395 points, 0.58 px mean reprojection error, 2.7 min 
 original vs conservative vs fusion keyframes on five segments (paired, same keyframe times). No ground
 truth exists for this footage, so quality is internal consistency only: no metric scale, refraction not
 modelled.
+
+### Does enhancement help reconstruction? (`scripts/run_recon_study.py`, `workspace/recon/recon_study.json`)
+
+Five 30-s segments of real ROV hull footage; the same keyframe times for every version.
+
+| segment | original: registered / points / models | conservative | conservative fusion |
+|---|---|---|---|
+| vessel1/2 @60 s | 60/60 · 7,368 · 1 | 60/60 · 10,840 · 1 | 60/60 · 9,812 · 1 |
+| vessel1/3 @60 s | 60/60 · 47,056 · 1 | 60/60 · 47,522 · 2 | 60/60 · 48,028 · 2 |
+| vessel1/5 @120 s | 0/19 (failed) | 0/19 | 0/19 |
+| vessel2/2 @60 s | 31/35 · 925 · 2 | **35/35 · 4,306 · 1** | 35/35 · 3,034 · 1 |
+| vessel2/3 @120 s | 0/22 (failed) | 5/22 · 327 · 1 | 2/22 · 38 · 1 |
+
+Reading: the classical enhancement never hurt registration. On the two difficult segments it registered more
+keyframes into fewer models (vessel2/2: 31 → 35 keyframes, 2 models → 1, 4.7× the points), and on vessel2/3
+original failed while conservative registered 5 keyframes. Mean reprojection error stays at 0.5–0.65 px
+throughout. Two segments with few sharp keyframes (19 and 22) fail or almost fail with every version. Five
+segments are indicative, not a significance test. The deep branches (UVE-Net) need the GPU and are to be added
+when it is free.
