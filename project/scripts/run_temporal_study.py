@@ -56,6 +56,8 @@ def frames_to_video(src: Path, out: Path, n: int, width: int, fps: int = 30) -> 
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):   # Windows console: print arrows/Greek letters safely
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", type=int, default=150)
     ap.add_argument("--width", type=int, default=960)
