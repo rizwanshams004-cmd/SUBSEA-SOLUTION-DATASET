@@ -1,11 +1,12 @@
-"""SUBSEA SOLUTION FYP dashboard (Streamlit). Run with:  uwinspect dashboard
-Everything shown is read from the pipeline's saved outputs; nothing is simulated."""
+"""SUBSEA SOLUTION dashboard (Streamlit). Run with:  uwinspect dashboard  ->  http://localhost:8501
+Everything shown is read from the pipeline's saved result files; nothing is simulated."""
 from __future__ import annotations
 
 import os
 
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"  # never touch the GPU (training may be running)
 
+import json  # noqa: E402
 import shutil  # noqa: E402
 import time  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -17,11 +18,15 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from uwinspect.dashboard import data as D  # noqa: E402
+from uwinspect.dashboard import style as S  # noqa: E402
 from uwinspect.paths import CACHE, DATA, PROJECT_ROOT, RUNS, WORKSPACE  # noqa: E402
 
-st.set_page_config(page_title="SUBSEA SOLUTION · FYP dashboard", page_icon="🌊", layout="wide")
+st.set_page_config(page_title="SUBSEA SOLUTION · Inspection dashboard", page_icon="🌊", layout="wide",
+                   initial_sidebar_state="expanded")
+S.apply()
 
 BRANCH_ORDER = ["original", "conservative", "conservative_fusion", "uvenet", "uvenet_s", "undive", "selective"]
+CRITERIA = ["corrosion", "defect", "paint_peel", "marine_growth"]
 STATUS_ICON = {"done": "✅", "running": "🔄", "starting": "🔄", "in progress": "🔄"}
 
 
@@ -44,38 +49,79 @@ def bgr(path: Path):
     return None if img is None else img[..., ::-1]
 
 
+def best_findings() -> tuple[str, str] | None:
+    sets = D.findings_sets()
+    if not sets:
+        return None
+    prefer = [s for s in sets if s[0].startswith("R1_") and s[1] == "original"]
+    return prefer[0] if prefer else sets[0]
+
+
+with st.sidebar:
+    st.markdown(f"""<div style="padding:0.2rem 0 0.8rem 0">
+<div style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;letter-spacing:0.22em;color:{S.CYAN}">
+SUBSEA SOLUTION</div>
+<div style="font-size:1.05rem;font-weight:500;margin-top:0.2rem">Underwater inspection</div>
+<div style="font-size:0.78rem;color:{S.MUTED}">Selective enhancement · defect segmentation</div></div>""",
+                unsafe_allow_html=True)
+
+
 # =====================================================================================
 def page_overview():
-    st.title("🌊 SUBSEA SOLUTION: selective underwater enhancement for ROV inspection")
-    st.caption("All numbers on every page are read from the pipeline's result files on "
-               f"`{WORKSPACE.parent}`. Nothing is simulated.")
+    S.hero("Final Year Project · COMSATS University Islamabad, Attock",
+           "Inspection evidence you can trust,", "from murky ROV video.",
+           "Recorded ROV video is preserved as evidence, measured, enhanced only where it helps, validated against "
+           "real benchmarks, and turned into located, graded and ranked defect findings.")
     lsui = D.read_csv(WORKSPACE / "stage_e" / "lsui_test400" / "summary.csv")
+    fs = best_findings()
+    ce = D.cross_eval()
     c = st.columns(4)
-    insp = D.inspections()
-    c[0].metric("Inspections processed (Stages A–C)", len(insp))
-    runs = D.detector_runs()
-    c[1].metric("Detector runs started", f"{len(runs)} / {len(D.EXPECTED_RUNS)}")
     if lsui is not None:
         m = lsui[lsui.metric == "psnr"].set_index("branch")["mean"]
-        best = m.drop("original").idxmax()
-        c[2].metric("LSUI best branch (PSNR)", best, f"{m[best] - m['original']:+.2f} dB vs original")
-    liaci = D.liaci_split_counts()
-    if liaci:
-        c[3].metric("LIACi images (train / test)", f"{liaci.get('train', 0)} / {liaci.get('test', 0)}")
+        S.stat(c[0], f"+{m['uvenet'] - m['original']:.1f}", " dB", "Best enhancement gain",
+               "UVE-Net vs original, 400 real LSUI pairs")
+    if fs:
+        inst, imgs, _ = D.findings(*fs)
+        if inst is not None:
+            S.stat(c[1], f"{len(inst):,}", "", "Findings located", f"on {len(imgs)} real underwater test images")
+            S.stat(c[2], f"{(inst.priority == 'P1').sum()}", "", "P1 findings", "highest-priority defects to act on")
+    runs = D.detector_runs()
+    S.stat(c[3], f"{sum((r / 'eval.json').is_file() for r in runs)}", f" / {len(D.EXPECTED_RUNS)}",
+           "Detector models trained", "original, enhanced, mixed, control, selective")
 
-    st.subheader("Pipeline")
-    st.markdown("""
-| Stage | What it does | Output |
-|---|---|---|
-| **A** Evidence | read-only copy, SHA-256, every frame timestamped, manifest | `original/`, `metadata/`, `manifests/` |
-| **B** Quality | focus, exposure, colour cast, haze, noise, motion → clips, condition, keyframes | `metrics/frame_quality.csv`, `clips/` |
-| **C** Enhancement | original, conservative, Ancuti fusion, UVE-Net, UVE-Net-s, UnDIVE → safety checks → **selective choice** | `clips/*/<branch>/`, `selection.json` |
-| **E** Validation | paired reference metrics (LSUI), RAFT temporal test (real video), detector study (LIACi) | `stage_e/`, `runs/detector/` |
-""")
-    st.subheader("Tasks: completed and pending (status read from the files that exist)")
+    S.eyebrow("01", "How it works")
+    st.markdown("### Preserve. Measure. Enhance. Validate. Detect.")
+    t = {x["task"]: x["status"] for x in D.tasks()}
+
+    def state(key):
+        s = next((v for k, v in t.items() if k.startswith(key)), "")
+        return "done" if s.startswith("done") else ("run" if s.startswith(("running", "in progress")) else "")
+    S.steps([
+        ("A", "Preserve", "Read-only evidence copy, SHA-256, every frame timestamped.", state("Stage A")),
+        ("B", "Measure", "Focus, exposure, colour cast, haze, noise, motion; clips and keyframes.", state("Stage B")),
+        ("C", "Enhance", "Six methods, safety checks, and a selective choice per clip.", state("Stage C")),
+        ("E", "Validate", "Real paired images, real video flicker test, statistics.", state("Stage E: LSUI 400")),
+        ("7", "Detect", "Segment corrosion, defects, paint peel, marine growth; rank them.",
+         "done" if ce else "run"),
+    ])
+
+    S.eyebrow("02", "Questions it answers")
+    S.cards([
+        ("01 · INTEGRITY", "Where is the corrosion, and how bad?",
+         "Located findings with severity and an ISO 4628-3 style rust grade per image."),
+        ("02 · PLANNING", "What should be fixed first?",
+         "Findings ranked P1–P3 by class consequence × severity."),
+        ("03 · EVIDENCE", "Can we trust the enhanced picture?",
+         "Original always kept; every enhancement must pass structure, edge and flicker checks."),
+        ("04 · RESEARCH", "Does enhancement actually help detection?",
+         "Seven detector models compared on original and enhanced test images."),
+    ])
+
+    S.eyebrow("03", "Project status")
+    st.caption("Status is derived from the result files that exist on disk.")
     t = pd.DataFrame(D.tasks())
     t.insert(0, "", t["status"].map(status_icon))
-    st.dataframe(t, hide_index=True, use_container_width=True)
+    st.dataframe(t, hide_index=True, use_container_width=True, height=560)
 
 
 # =====================================================================================
@@ -90,23 +136,24 @@ def pick_inspection(key: str) -> Path | None:
 
 
 def page_stage_ab():
-    st.title("Stages A–B: evidence and quality analysis")
+    S.hero("Stages A–B", "Evidence and", "quality analysis.",
+           "The original video is stored read-only with its hash; every frame is measured so enhancement is "
+           "applied only where the measurements say it is needed.")
     root = pick_inspection("ab")
     if root is None:
         return
     src, man, tim = D.source(root), D.manifest(root), D.timing(root)
     v = src["video"]
-    c = st.columns(5)
-    c[0].metric("Resolution", f"{v['width']}×{v['height']}")
-    c[1].metric("Frames", tim.get("frame_count"))
-    c[2].metric("FPS", f"{tim.get('estimated_fps', 0):.2f}")
-    c[3].metric("Codec", v["codec"])
-    c[4].metric("SHA-256", src["hash"][:12] + "…")
+    S.kpis([("Resolution", f"{v['width']}×{v['height']}", v["codec"]),
+            ("Frames", f"{tim.get('frame_count')}", f"{tim.get('estimated_fps', 0):.2f} fps"),
+            ("Evidence hash", src["hash"][:10] + "…", "SHA-256 of original"),
+            ("Checks passed", f"{sum(s['all_checks_passed'] for s in man['steps'])}/{len(man['steps'])}",
+             "processing steps")], highlight=2)
 
-    st.subheader("Processing steps and acceptance checks (manifest)")
+    S.eyebrow("01", "Acceptance checks")
     for step in man["steps"]:
         ok = step["all_checks_passed"]
-        with st.expander(f"{'✅' if ok else '❌'} {step['step']}  ·  {step['finished_utc']}"):
+        with st.expander(f"{'✅' if ok else '❌'}  {step['step']}  ·  {step['finished_utc']}"):
             st.dataframe(pd.DataFrame([{k: c_.get(k) for k in ("name", "passed", "detail")} for c_ in step["checks"]]),
                          hide_index=True, use_container_width=True)
     fq = D.frame_quality(root)
@@ -114,7 +161,7 @@ def page_stage_ab():
     if fq is None or cl is None:
         st.info("Stage B not run for this inspection.")
         return
-    st.subheader("Per-frame quality indicators")
+    S.eyebrow("02", "Quality indicators over time")
     options = ["focus_tenengrad", "mean_l", "rms_contrast", "cast_strength", "udcp_mean", "noise_sigma",
                "uciqe", "motion_global", "hist_dist", "struct_prev"]
     chosen = st.multiselect("Indicators", [o for o in options if o in fq.columns],
@@ -122,13 +169,14 @@ def page_stage_ab():
     if chosen:
         long = fq[["frame_idx", *chosen]].melt("frame_idx", var_name="indicator", value_name="value")
         cuts = pd.DataFrame({"frame_idx": [c_["start_frame"] for c_ in cl["clips"][1:]]})
-        chart = alt.Chart(long).mark_line().encode(x="frame_idx", y="value", color="indicator").properties(height=260)
-        rules = alt.Chart(cuts).mark_rule(color="red", strokeDash=[4, 3]).encode(x="frame_idx")
-        st.altair_chart(chart + rules, use_container_width=True)
-        st.caption("Red dashed lines = clip boundaries found by Stage B.")
+        lines = alt.Chart(long).mark_line(strokeWidth=1.6).encode(x=alt.X("frame_idx", title="frame"),
+                                                                    y="value", color="indicator")
+        rules = alt.Chart(cuts).mark_rule(color=S.CYAN, strokeDash=[4, 3], opacity=0.7).encode(x="frame_idx")
+        S.chart(lines + rules, 280)
+        S.figcap("01", "clip boundaries found by Stage B (dashed)")
     flags = [f for f in ("blurred", "underexposed", "overexposed", "clipped", "cast_moderate", "cast_strong",
                          "low_contrast", "noisy", "hazy", "duplicate", "high_motion") if f in fq.columns]
-    st.subheader("Clips, conditions and branch hints")
+    S.eyebrow("03", "Clips and conditions")
     rows = []
     for c_ in cl["clips"]:
         rows.append({"clip": c_["clip_id"], "frames": f"{c_['start_frame']}–{c_['end_frame'] - 1}",
@@ -136,7 +184,7 @@ def page_stage_ab():
                      "reasons": "; ".join(c_["condition_reasons"]), "hint": c_["initial_branch_hint"],
                      **{f: f"{c_['flag_fraction'][f]*100:.0f}%" for f in flags}})
     st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
-    st.subheader("Keyframes (sharpest usable frame per third of each clip)")
+    S.eyebrow("04", "Keyframes")
     for c_ in cl["clips"]:
         files = c_.get("keyframe_files", [])
         if files:
@@ -148,7 +196,9 @@ def page_stage_ab():
 
 # =====================================================================================
 def page_stage_c():
-    st.title("Stage C: enhancement, safety checks and selective choice")
+    S.hero("Stage C", "Enhance only", "where it helps.",
+           "Every clip gets six candidate outputs. Each must pass safety checks; the approach's rule then picks "
+           "one, or keeps the original and asks for human review.")
     root = pick_inspection("c")
     if root is None:
         return
@@ -161,35 +211,38 @@ def page_stage_c():
     sel = D.selection(root, cid)
     br = D.clip_branches(root, cid)
 
-    st.subheader("Automatic selection and its reasons")
-    c = st.columns([1, 2])
-    c[0].metric("Selected branch", sel["selected_branch"])
-    c[0].write(f"**Stage B condition:** `{clip['condition']}` ({'; '.join(clip['condition_reasons'])})")
-    c[0].write(f"**Hint (approach table):** `{sel['hint']}`")
-    c[0].write("**Needs human review:** " + ("yes" if sel["needs_human_review"] else "no"))
-    c[1].write("**Decision trace** (candidates tried in order):")
+    S.eyebrow("01", "Automatic selection")
+    S.kpis([("Selected", sel["selected_branch"], "output used for this clip"),
+            ("Condition", clip["condition"], "Stage B"),
+            ("Rule hint", sel["hint"], "approach table"),
+            ("Human review", "yes" if sel["needs_human_review"] else "no", "")], highlight=0)
+    st.markdown(f'<div class="lede" style="margin-top:0.8rem">Why: {"; ".join(clip["condition_reasons"])}</div>',
+                unsafe_allow_html=True)
     for t in sel["trace"]:
-        c[1].write(("✅ " if "accepted" in t else "❌ " if "rejected" in t else "⏭️ ") + t)
+        st.markdown(("✅ " if "accepted" in t else "❌ " if "rejected" in t else "⏭️ ") + t)
 
-    st.subheader("Safety checks and scores per branch")
+    S.eyebrow("02", "Safety checks per method")
     rows = []
     for name in BRANCH_ORDER:
         b = br.get(name)
         if not b:
             continue
         if not b["available"]:
-            rows.append({"branch": name, "result": "unavailable", "why": b["unavailable_reason"]})
+            rows.append({"method": name, "result": "unavailable", "why": b["unavailable_reason"]})
             continue
         m = b["metrics"]
-        rows.append({"branch": name, "result": "SELECTED" if name == sel["selected_branch"] else
+        rows.append({"method": name, "result": "SELECTED" if name == sel["selected_branch"] else
                      ("pass" if b["passed"] else "FAIL"), "structure": m["structure"], "edge recall": m["edge_recall"],
                      "new clipping": m["new_clipping"], "extra flicker L": m["extra_flicker_l"],
                      "extra flicker ab": m["extra_flicker_ab"], "UCIQE": m["uciqe"], "UIQM": m["uiqm"],
                      "why": "; ".join(b["failures"])})
-    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True,
+                 column_config={"structure": st.column_config.ProgressColumn("structure", min_value=0, max_value=1,
+                                                                             format="%.3f")})
 
-    tabs = st.tabs(["Side-by-side video", "All branches on keyframes", "Pick a keyframe", "What each step does",
-                    "Colour gains over time"])
+    S.eyebrow("03", "See the difference")
+    tabs = st.tabs(["Side-by-side video", "All methods on keyframes", "Compare one keyframe", "Step by step",
+                    "Colour gains"])
     with tabs[0]:
         prev = root / "clips" / cid / "preview.mp4"
         if prev.is_file():
@@ -200,6 +253,7 @@ def page_stage_c():
         comp = root / "clips" / cid / "comparison.jpg"
         if comp.is_file():
             st.image(str(comp), use_container_width=True)
+            S.figcap("02", "every method, same keyframes")
         else:
             st.info("No comparison sheet.")
     with tabs[2]:
@@ -228,44 +282,54 @@ def page_stage_c():
 
 # =====================================================================================
 def page_stage_e_images():
-    st.title("Stage E: real underwater images (paired benchmark)")
-    runs = D.stage_e_runs()
-    runs = [r for r in runs if not r.name.startswith("temporal")]
+    S.hero("Stage E · images", "Proven on", "real underwater pairs.",
+           "Each method is scored against human-preferred reference images that none of the models was trained "
+           "on, with confidence intervals and paired statistical tests.")
+    runs = [r for r in D.stage_e_runs() if not r.name.startswith("temporal")]
     if not runs:
         st.info("No Stage E benchmark yet.")
         return
-    r = runs[[p.name for p in runs].index(st.selectbox("Benchmark", [p.name for p in runs],
-                                                       index=[p.name for p in runs].index("lsui_test400")
-                                                       if "lsui_test400" in [p.name for p in runs] else 0))]
+    names = [p.name for p in runs]
+    r = runs[names.index(st.selectbox("Benchmark", names, index=names.index("lsui_test400")
+                                      if "lsui_test400" in names else 0))]
     s = D.read_csv(r / "summary.csv")
     if s is not None:
-        st.subheader("Mean with 95 % bootstrap confidence interval")
+        piv = s.pivot(index="branch", columns="metric", values="mean")
+        o = piv.loc["original"]
+        best = piv.drop("original")["psnr"].idxmax()
+        S.kpis([("Best method (PSNR)", best, f"{piv.loc[best, 'psnr']:.2f} dB"),
+                ("Gain vs original", f"+{piv.loc[best, 'psnr'] - o['psnr']:.2f} dB", "higher = closer to reference"),
+                ("Colour error", f"{piv.loc[best, 'ciede2000']:.1f}", f"original {o['ciede2000']:.1f} (CIEDE2000)"),
+                ("Fastest good method", "uvenet_s", f"{piv.loc['uvenet_s', 'ms']:.0f} ms / image")
+                if "uvenet_s" in piv.index else ("", "", "")], highlight=0)
+        S.eyebrow("01", "Mean score with 95 % confidence interval")
         metric = st.radio("Metric", ["psnr", "ssim", "lpips", "ciede2000", "uciqe", "uiqm", "structure_vs_input", "ms"],
-                          horizontal=True)
+                          horizontal=True, label_visibility="collapsed")
         d = s[s.metric == metric].copy()
-        d["order"] = d.branch.map(lambda b: BRANCH_ORDER.index(b) if b in BRANCH_ORDER else 99)
-        base = alt.Chart(d).encode(y=alt.Y("branch", sort=alt.SortField("order")))
-        bars = base.mark_bar().encode(x=alt.X("mean", title=metric),
-                                      color=alt.condition(alt.datum.branch == "original", alt.value("#888"),
-                                                          alt.value("#1f77b4")))
-        err = base.mark_rule(color="black").encode(x="ci95_low", x2="ci95_high")
-        st.altair_chart((bars + err).properties(height=260), use_container_width=True)
-        st.caption("Higher is better for PSNR, SSIM, structure; lower is better for LPIPS, CIEDE2000, ms. "
-                   "UCIQE/UIQM are supporting only.")
-    with st.expander("Full summary (tables, Wilcoxon tests, wins, oracle, correlations)", expanded=False):
+        base = alt.Chart(d).encode(y=alt.Y("branch", sort=BRANCH_ORDER, title=None))
+        bars = base.mark_bar(height=18).encode(x=alt.X("mean", title=metric),
+                                               color=alt.Color("branch", scale=S.scale_for(S.BRANCH), legend=None))
+        err = base.mark_rule(color="white", opacity=0.8).encode(x="ci95_low", x2="ci95_high")
+        S.chart(bars + err, 280)
+        S.figcap("01", "higher is better for PSNR, SSIM, structure · lower for LPIPS, CIEDE2000, ms")
+    with st.expander("Full statistics: Wilcoxon tests, per-image wins, oracle, correlations"):
         md_file(r / "summary.md")
     dec = D.read_csv(r / "selective_decisions.csv")
     if dec is not None:
-        st.subheader("What the selective rule chose on these images")
+        S.eyebrow("02", "What the selective rule chose")
         c = st.columns(2)
-        c[0].bar_chart(dec["selected"].value_counts())
-        c[1].bar_chart(dec["condition"].value_counts())
-        st.dataframe(dec, hide_index=True, use_container_width=True, height=250)
-    st.subheader("Examples: input | reference | every branch")
+        with c[0]:
+            S.chart(alt.Chart(dec).mark_bar().encode(x="count()", y=alt.Y("selected", sort="-x", title=None),
+                                                     color=alt.Color("selected", legend=None)), 200)
+        with c[1]:
+            S.chart(alt.Chart(dec).mark_bar().encode(x="count()", y=alt.Y("condition", sort="-x", title=None),
+                                                     color=alt.value(S.CYAN)), 200)
+    S.eyebrow("03", "Examples: input · reference · every method")
     ex = sorted((r / "examples").glob("*.jpg"))
     if ex:
         pick = st.selectbox("Example image", [e.name for e in ex])
         st.image(str(r / "examples" / pick), use_container_width=True)
+        S.figcap("02", f"LSUI test image {pick}")
         pi = D.read_csv(r / "per_image.csv")
         if pi is not None:
             st.dataframe(pi[pi.image == pick][["branch", "psnr", "ssim", "lpips", "ciede2000", "uciqe", "uiqm",
@@ -274,43 +338,137 @@ def page_stage_e_images():
 
 
 def page_stage_e_temporal():
-    st.title("Stage E: temporal consistency on real underwater video")
+    S.hero("Stage E · video", "Stable over time,", "not just frame by frame.",
+           "Motion is estimated with RAFT on the original frames; each method's output is aligned with that "
+           "motion so any extra flicker is caused by the method itself.")
     out = WORKSPACE / "stage_e" / "temporal_uve38k"
     vids = sorted(p for p in WORKSPACE.glob("uve38k_*") if (p / "clips").is_dir()) if WORKSPACE.is_dir() else []
     if not (out / "summary.md").is_file():
-        st.info("The temporal study is queued after the detector training (it needs the GPU). "
-                "This page fills in automatically when results exist.")
+        st.info("The temporal study runs after the detector training (it needs the GPU). This page fills in "
+                "automatically when its results exist.")
     else:
-        md_file(out / "summary.md")
         rows = D.read_csv(out / "all_rows.csv")
         if rows is not None:
             m = st.radio("Metric", ["warp_error", "tlpips", "sift_inliers", "ref_psnr", "ref_ssim"], horizontal=True)
-            st.altair_chart(alt.Chart(rows).mark_bar().encode(x="branch", y=f"mean({m})", color="branch",
-                                                                column="video").properties(width=120, height=220))
-    st.subheader("Real input videos (UVE-38K Part I): raw vs reference frames")
+            S.chart(alt.Chart(rows).mark_bar().encode(
+                x=alt.X("branch", sort=BRANCH_ORDER, title=None), y=alt.Y(f"mean({m})", title=m),
+                color=alt.Color("branch", scale=S.scale_for(S.BRANCH), legend=None),
+                column=alt.Column("video", title=None)).properties(width=130, height=220))
+        with st.expander("Summary table"):
+            md_file(out / "summary.md")
+    S.eyebrow("01", "Real input videos (UVE-38K Part I)")
     base = DATA / "uve38k_part1"
-    names = ["coral", "cuttlefish", "dive", "marine_ranching_4", "shark"]
-    v = st.selectbox("Video", names)
+    v = st.selectbox("Video", ["coral", "cuttlefish", "dive", "marine_ranching_4", "shark"])
     raw = sorted((base / f"raw_{v}").rglob("*.jpg"))
     ref = sorted((base / f"ref_{v}").rglob("*.jpg"))
     if raw:
-        k = st.slider("Frame", 0, min(len(raw), len(ref)) - 1, 0)
+        k = st.slider("Frame", 0, min(len(raw), len(ref) or len(raw)) - 1, 0)
         c = st.columns(2)
-        c[0].image(str(raw[k]), caption=f"raw {raw[k].name}", use_container_width=True)
+        c[0].image(str(raw[k]), use_container_width=True)
+        with c[0]:
+            S.figcap("01", f"raw · {raw[k].name}")
         if ref:
-            c[1].image(str(ref[k]), caption=f"reference {ref[k].name}", use_container_width=True)
+            c[1].image(str(ref[k]), use_container_width=True)
+            with c[1]:
+                S.figcap("02", "reference")
     for p in vids:
         prev = sorted((p / "clips").glob("*/preview.mp4"))
         if prev:
-            st.caption(f"{p.name}: Stage C side-by-side")
+            st.caption(f"{p.name}: Stage C side by side")
             st.video(str(prev[0]))
+
+
+# =====================================================================================
+def page_findings():
+    S.hero("Findings", "What needs action,", "ranked.",
+           "Every defect the model segments on a real underwater inspection image is located, measured, graded "
+           "and ranked, and the rust grade is checked against the experts' own outlines.")
+    sets = D.findings_sets()
+    if not sets:
+        st.info("No findings yet. Run `uwinspect detector findings --run <run> --variant original` (CPU).")
+        return
+    labels = [f"{r}  ·  {v} images" for r, v in sets]
+    default = sets.index(best_findings())
+    run, variant = sets[labels.index(st.selectbox("Model and image version", labels, index=default))]
+    inst, imgs, summ = D.findings(run, variant)
+    if inst is None or imgs is None:
+        st.warning("Findings files incomplete.")
+        return
+    rusted = imgs[imgs.ri_expert != "Ri0"]
+    exact_rusted = float((rusted.ri_expert == rusted.ri_model).mean()) if len(rusted) else float("nan")
+    S.kpis([("Images inspected", f"{len(imgs)}", "LIACi official test set"),
+            ("Findings", f"{len(inst):,}", f"{inst['class'].nunique()} inspection classes"),
+            ("P1 · act first", f"{(inst.priority == 'P1').sum()}", "consequence × severity ≥ 6"),
+            ("Images with rust", f"{(imgs.ri_model != 'Ri0').sum()}", f"experts: {(imgs.ri_expert != 'Ri0').sum()}"),
+            ("Rust grade = expert", f"{exact_rusted:.0%}", f"on {len(rusted)} rusted images · all: {summ['ri_exact']:.0%}")],
+           highlight=2)
+
+    S.eyebrow("01", "Risk register")
+    c = st.columns([1, 1, 1, 2])
+    pr = c[0].multiselect("Priority", ["P1", "P2", "P3"], default=["P1", "P2"])
+    cls = c[1].multiselect("Class", CRITERIA, default=CRITERIA)
+    sev = c[2].multiselect("Severity", ["Heavy", "Moderate", "Light"], default=["Heavy", "Moderate", "Light"])
+    q = inst[inst.priority.isin(pr) & inst["class"].isin(cls) & inst.severity.isin(sev)].copy()
+    q["rank"] = q.priority.map({"P1": 1, "P2": 2, "P3": 3})
+    q = q.sort_values(["rank", "area_pct"], ascending=[True, False])
+    c[3].markdown(f'<div class="lede" style="margin-top:1.9rem">{len(q)} findings shown, ranked by priority, '
+                  f'then size.</div>', unsafe_allow_html=True)
+    st.dataframe(q[["finding", "image", "class", "severity", "priority", "area_pct", "confidence"]],
+                 hide_index=True, use_container_width=True, height=330,
+                 column_config={
+                     "area_pct": st.column_config.ProgressColumn("area % of inspected surface", min_value=0,
+                                                                 max_value=float(max(inst.area_pct.max(), 1)),
+                                                                 format="%.2f"),
+                     "confidence": st.column_config.NumberColumn("confidence", format="%.2f")})
+    st.download_button("Export worklist (CSV)", q.drop(columns="rank").to_csv(index=False).encode(),
+                       file_name=f"worklist_{run}_{variant}.csv", type="primary")
+
+    S.eyebrow("02", "Condition overview")
+    c = st.columns(2)
+    with c[0]:
+        st.markdown("##### Findings by class and severity")
+        S.chart(alt.Chart(inst).mark_bar().encode(
+            x=alt.X("count()", title="findings"), y=alt.Y("class", sort="-x", title=None),
+            color=alt.Color("severity", scale=S.scale_for(S.SEVERITY), sort=["Heavy", "Moderate", "Light"]),
+            order=alt.Order("severity")), 230)
+    with c[1]:
+        st.markdown("##### Rust grade per image (ISO 4628-3 bands)")
+        S.scale_bar(S.RI)
+        long = pd.concat([imgs.assign(source="model", ri=imgs.ri_model), imgs.assign(source="expert", ri=imgs.ri_expert)])
+        long = long[long.ri != "Ri0"]
+        S.chart(alt.Chart(long).mark_bar().encode(
+            x=alt.X("ri", sort=list(S.RI), title=None), y=alt.Y("count()", title="images"),
+            color=alt.Color("ri", scale=S.scale_for(S.RI), legend=None), xOffset="source",
+            opacity=alt.Opacity("source", scale=alt.Scale(domain=["expert", "model"], range=[0.45, 1.0]), legend=None)), 190)
+        st.caption("Bright = model, faded = experts. Images with no rust (Ri0) are left out.")
+
+    S.eyebrow("03", "Is the rust grade right?")
+    ct = pd.crosstab(imgs.ri_expert, imgs.ri_model).reindex(index=list(S.RI), columns=list(S.RI), fill_value=0)
+    long = ct.reset_index().melt("ri_expert", var_name="ri_model", value_name="images")
+    heat = alt.Chart(long).mark_rect().encode(
+        x=alt.X("ri_model:N", sort=list(S.RI), title="model grade"),
+        y=alt.Y("ri_expert:N", sort=list(S.RI), title="expert grade"),
+        color=alt.Color("images:Q", scale=alt.Scale(range=[S.PANEL_HI, S.CYAN]), legend=None))
+    txt = alt.Chart(long).mark_text(color="white", fontSize=12).encode(
+        x=alt.X("ri_model:N", sort=list(S.RI)), y=alt.Y("ri_expert:N", sort=list(S.RI)),
+        text=alt.condition(alt.datum.images > 0, "images:Q", alt.value("")))
+    c = st.columns([1, 1])
+    with c[0]:
+        S.chart(heat + txt, 300)
+    c[1].markdown(f"""<div class="card"><div class="n">HONEST READING</div>
+<h4>{summ['ri_exact']:.0%} exact overall, {exact_rusted:.0%} on rusted images</h4>
+<p>Most test images have no rust, and “no rust” is easy to get right, so the overall number flatters the model.
+On the {len(rusted)} images where experts marked rust, the grade is exactly right {exact_rusted:.0%} of the time.
+Grades are measured on image pixels relative to the inspected surface (hull plus the findings on it), not on calibrated surface area, so this is an
+approximation of ISO 4628-3, not a certified assessment. The severity and priority rule is this project's own
+illustrative rule.</p></div>""", unsafe_allow_html=True)
 
 
 # =====================================================================================
 @st.fragment(run_every="30s")
 def training_panel():
     runs = D.detector_runs()
-    st.caption(f"Auto-refresh every 30 s · last update {time.strftime('%H:%M:%S')}")
+    st.caption(f"Live · refreshes every 30 s · {time.strftime('%H:%M:%S')}")
     if not runs:
         st.info("No training run yet.")
         return
@@ -322,55 +480,52 @@ def training_panel():
         done = 0 if df is None else int(df["epoch"].max())
         state = "finished" if (r / "eval.json").is_file() else ("training" if df is not None else "starting")
         best = None if df is None else df["metrics/mAP50-95(M)"].max()
-        prog.append({"run": D.run_label(r), "folder": r.name, "state": state, "epoch": f"{done}/{total}",
+        prog.append({"model": D.run_label(r), "state": state, "epoch": f"{done}/{total}",
                      "progress": done / total, "best val mask mAP50-95": best,
                      "minutes": None if df is None else round(df["time"].max() / 60)})
+    running = [p for p in prog if p["state"] != "finished"]
+    S.kpis([("Models finished", f"{sum(p['state'] == 'finished' for p in prog)} / {len(D.EXPECTED_RUNS)}", ""),
+            ("Training now", running[0]["model"] if running else "—", running[0]["epoch"] if running else "all done"),
+            ("Best validation mAP50-95", f"{max(p['best val mask mAP50-95'] or 0 for p in prog):.3f}", "any model")],
+           highlight=1)
     st.dataframe(pd.DataFrame(prog), hide_index=True, use_container_width=True,
                  column_config={"progress": st.column_config.ProgressColumn("progress", min_value=0, max_value=1)})
-    queued = [lab for lab, _, _ in D.EXPECTED_RUNS if lab not in {p["run"] for p in prog}]
-    if queued:
-        st.write("⏳ Queued: " + ", ".join(queued))
-
     frames = []
     for r in runs:
         df = D.run_results(r)
         if df is not None:
-            df = df.copy()
-            df["run"] = D.run_label(r)
-            frames.append(df)
+            frames.append(df.assign(run=D.run_label(r)))
     if not frames:
         return
     all_df = pd.concat(frames)
     groups = {
-        "Mask mAP (validation)": ["metrics/mAP50(M)", "metrics/mAP50-95(M)"],
-        "Box mAP (validation)": ["metrics/mAP50(B)", "metrics/mAP50-95(B)"],
-        "Precision / recall (mask)": ["metrics/precision(M)", "metrics/recall(M)"],
-        "Precision / recall (box)": ["metrics/precision(B)", "metrics/recall(B)"],
-        "Training losses": ["train/box_loss", "train/seg_loss", "train/cls_loss", "train/dfl_loss"],
-        "Validation losses": ["val/box_loss", "val/seg_loss", "val/cls_loss", "val/dfl_loss"],
+        "Mask mAP50-95 (validation)": ["metrics/mAP50-95(M)"],
+        "Mask mAP50 (validation)": ["metrics/mAP50(M)"],
+        "Precision (mask)": ["metrics/precision(M)"],
+        "Recall (mask)": ["metrics/recall(M)"],
+        "Segmentation loss (train)": ["train/seg_loss"],
+        "Classification loss (train)": ["train/cls_loss"],
     }
     cols = st.columns(2)
     for k, (title, keys) in enumerate(groups.items()):
-        keys = [x for x in keys if x in all_df.columns]
         long = all_df[["epoch", "run", *keys]].melt(["epoch", "run"], var_name="series", value_name="value")
-        ch = alt.Chart(long).mark_line(point=False).encode(
-            x="epoch", y="value", color="run", strokeDash="series", tooltip=["run", "series", "epoch", "value"]
-        ).properties(title=title, height=240)
-        cols[k % 2].altair_chart(ch, use_container_width=True)
+        ch = alt.Chart(long).mark_line(strokeWidth=1.6).encode(
+            x="epoch", y=alt.Y("value", title=None), color=alt.Color("run", title=None),
+            tooltip=["run", "epoch", alt.Tooltip("value", format=".3f")]).properties(title=title)
+        with cols[k % 2]:
+            S.chart(ch, 230)
 
 
 def page_training():
-    st.title("Detector training (live): YOLO11s-seg on LIACi")
-    st.markdown("Four core regimes from the approach / papers [9][10], plus three that test the **selective** rule and UVE-Net. "
-                "**Note on 'accuracy':** detection and segmentation have no single accuracy number. The standard measures are "
-                "precision, recall and mAP (mask mAP50-95 = overlap of the predicted outline with the expert outline, "
-                "averaged over strict and loose thresholds).")
-    st.dataframe(pd.DataFrame(D.EXPECTED_RUNS, columns=["regime", "trained on", "question"]), hide_index=True,
+    S.hero("Detector training", "Learning to see", "defects.",
+           "YOLO11s segmentation trained on 1,233 real underwater ship-inspection images. Detection has no single "
+           "'accuracy'; the standard measures are precision, recall and mask mAP.")
+    st.dataframe(pd.DataFrame(D.EXPECTED_RUNS, columns=["model", "trained on", "question"]), hide_index=True,
                  use_container_width=True)
     training_panel()
     runs = D.detector_runs()
     if runs:
-        st.subheader("Ultralytics plots of a run")
+        S.eyebrow("01", "Plots saved by the trainer")
         r = runs[[p.name for p in runs].index(st.selectbox("Run", [p.name for p in runs], key="plots"))]
         imgs = [p for p in ("results.png", "MaskPR_curve.png", "MaskF1_curve.png", "confusion_matrix_normalized.png",
                             "labels.jpg", "train_batch0.jpg", "val_batch0_pred.jpg") if (r / p).is_file()]
@@ -383,28 +538,94 @@ def page_training():
 
 
 # =====================================================================================
-COLOURS = {"sea_chest_grating": (255, 255, 0), "paint_peel": (255, 165, 0), "over_board_valve": (255, 0, 255),
-           "defect": (255, 0, 0), "corrosion": (160, 0, 0), "propeller": (200, 200, 200), "anode": (0, 255, 0),
-           "bilge_keel": (128, 0, 128), "marine_growth": (255, 255, 0), "ship_hull": (120, 120, 255)}
+def page_models():
+    S.hero("Model comparison", "Does enhancement help", "detection?",
+           "Each model is tested on the 191 original test images and on the enhanced versions. The question for "
+           "the thesis: does the selective rule beat no enhancement, and always-enhance?")
+    evals = []
+    for r in D.detector_runs():
+        e = D.read_json(r / "eval.json")
+        if e:
+            evals.append(e)
+    if not evals:
+        st.info("No finished model yet.")
+        return
+    base = next((e for e in evals if e["regime"] == "R1_original"), None)
+    b = base["test"]["original"]["mask_map50_95"] if base else None
+
+    S.eyebrow("01", "Same preparation for training and testing")
+    st.markdown('<div class="lede">The fair question for a deployed system: if every frame is prepared the same way '
+                'for training and for use, which preparation works best?</div>', unsafe_allow_html=True)
+    cards = []
+    for e in evals:
+        if e["regime"] == "R1_original":
+            cards.append(("original", e["test"]["original"]))
+        elif e["regime"] == "R2_enhanced":
+            cards.append((e["enhancement"], e["test"][e["enhancement"]]))
+    cards.sort(key=lambda x: -x[1]["mask_map50_95"])
+    cols = st.columns(len(cards))
+    for col, (name, t) in zip(cols, cards):
+        d = t["mask_map50_95"] - b if b is not None else 0
+        colr = S.BRANCH.get(name, S.CYAN)
+        col.markdown(f"""<div class="card" style="border-top:3px solid {colr}">
+<div class="n">{'BASELINE' if name == 'original' else 'ENHANCED'}</div><h4>{name}</h4>
+<div class="stat"><span class="num" style="font-size:2.1rem">{t['mask_map50_95']:.3f}</span></div>
+<p>mask mAP50-95<br>{('baseline' if name == 'original' else f'{d:+.3f} vs original')}</p>
+<p style="margin-top:0.4rem">inspection classes {t['mask_map50_95_criteria']:.3f}</p></div>""", unsafe_allow_html=True)
+
+    S.eyebrow("02", "Every model on every test version")
+    ce = D.cross_eval()
+    if ce:
+        rows = [{"model": m, "test images": v, "mask mAP50-95": r["mask_map50_95"],
+                 "inspection classes": r["mask_map50_95_criteria"]} for m, d in ce.items() for v, r in d.items()]
+    else:
+        rows = [{"model": f"{e['regime']} ({e['enhancement']})", "test images": v,
+                 "mask mAP50-95": t["mask_map50_95"], "inspection classes": t["mask_map50_95_criteria"]}
+                for e in evals for v, t in e["test"].items()]
+        st.caption("Full cross-evaluation (every model on every version) appears when all training has finished; "
+                   "until then each model is shown on its own two test versions.")
+    df = pd.DataFrame(rows)
+    metric = st.radio("Score", ["mask mAP50-95", "inspection classes"], horizontal=True, label_visibility="collapsed")
+    S.chart(alt.Chart(df).mark_bar().encode(
+        x=alt.X("model", title=None, axis=alt.Axis(labelAngle=-20)), y=alt.Y(metric, title=metric),
+        color=alt.Color("test images", scale=S.scale_for(S.BRANCH)), xOffset="test images",
+        tooltip=list(df.columns)), 320)
+    S.figcap("03", "inspection classes = mean over corrosion, defect, paint peel, marine growth")
+
+    S.eyebrow("03", "Per class, original test images")
+    pc = [{"model": f"{e['regime']} ({e['enhancement']})", "class": c, "AP50-95": v}
+          for e in evals for c, v in e["test"]["original"]["mask_map50_95_per_class"].items()]
+    pcd = pd.DataFrame(pc)
+    S.chart(alt.Chart(pcd).mark_rect().encode(
+        x=alt.X("class", title=None), y=alt.Y("model", title=None),
+        color=alt.Color("AP50-95", scale=alt.Scale(range=[S.PANEL_HI, S.CYAN]))) +
+        alt.Chart(pcd).mark_text(color="white", fontSize=11).encode(
+            x="class", y="model", text=alt.Text("AP50-95", format=".2f")), 260)
+    st.caption("One training run (seed) per model: differences around 0.01 may be noise.")
 
 
-def draw_polys(rgb: np.ndarray, polys: list[tuple[str, np.ndarray]], show_hull: bool) -> np.ndarray:
+# =====================================================================================
+def draw_polys(rgb: np.ndarray, polys, show_hull: bool, colour_by: str = "class") -> np.ndarray:
     out = rgb.copy()
     over = rgb.copy()
-    for name, pts in polys:
-        col = COLOURS.get(name, (255, 255, 255))
+    for item in polys:
+        name, pts = item[0], item[1]
+        key = item[2] if colour_by != "class" and len(item) > 2 else name
+        hexc = (S.SEVERITY.get(key) or S.CLASS.get(name, "#FFFFFF")).lstrip("#")
+        col = tuple(int(hexc[i:i + 2], 16) for i in (0, 2, 4))
         if name == "ship_hull":
             if show_hull:
                 cv2.polylines(out, [pts], True, col, 2)
             continue
         cv2.fillPoly(over, [pts], col)
         cv2.polylines(out, [pts], True, col, 3)
-        x, y = pts[:, 0].min(), max(pts[:, 1].min() - 6, 20)
-        cv2.putText(out, name, (int(x), int(y)), cv2.FONT_HERSHEY_SIMPLEX, 0.9, col, 2, cv2.LINE_AA)
-    return cv2.addWeighted(over, 0.35, out, 0.65, 0)
+        x, y = pts[:, 0].min(), max(pts[:, 1].min() - 8, 22)
+        cv2.putText(out, name if colour_by == "class" else f"{name} · {key}", (int(x), int(y)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.85, col, 2, cv2.LINE_AA)
+    return cv2.addWeighted(over, 0.38, out, 0.62, 0)
 
 
-def gt_polys(variant: str, split: str, name: str, w: int, h: int):
+def gt_polys(split: str, name: str, w: int, h: int):
     from uwinspect.detection.liaci import CLASSES
     lab = D.YOLO_DS / "liaci_original" / "labels" / split / (Path(name).stem + ".txt")
     out = []
@@ -425,36 +646,24 @@ def cpu_model(path: str, mtime: float):
 
 
 def page_detection():
-    st.title("Defect detection results (segmentation masks + labels)")
-    ce = D.cross_eval()
-    if ce:
-        st.subheader("Every model × every test-image version (mask mAP50-95)")
-        rows = [{"model": m, "test images": v, "mask mAP50-95": r["mask_map50_95"],
-                 "criteria mAP50-95": r["mask_map50_95_criteria"]} for m, d in ce.items() for v, r in d.items()]
-        df = pd.DataFrame(rows)
-        st.altair_chart(alt.Chart(df).mark_rect().encode(x="test images", y="model", color="mask mAP50-95",
-                                                         tooltip=list(df.columns)).properties(height=300),
-                        use_container_width=True)
-        st.dataframe(df, hide_index=True, use_container_width=True)
-        md_file(RUNS / "detector" / "cross_eval.md")
-    else:
-        st.info("The full cross-evaluation runs after all training finishes. Below you can already run any "
-                "trained checkpoint on real test images (CPU).")
-
+    S.hero("Image view", "Expert outlines vs", "model outlines.",
+           "Run any trained model on a real LIACi test image on the CPU. Masks can be coloured by class or by the "
+           "severity rule used in the risk register.")
     runs = [r for r in D.detector_runs() if (r / "weights" / "best.pt").is_file()]
     if not runs:
         st.warning("No checkpoint saved yet.")
         return
-    st.subheader("Run a trained model on a LIACi test image (CPU, does not disturb training)")
     c = st.columns(4)
-    run = runs[[r.name for r in runs].index(c[0].selectbox("Model", [r.name for r in runs]))]
+    names = [r.name for r in runs]
+    run = runs[names.index(c[0].selectbox("Model", names))]
     variants = [p.name.removeprefix("liaci_") for p in sorted(D.YOLO_DS.glob("liaci_*")) if (p / "images" / "test").is_dir()]
     variant = c[1].selectbox("Test-image version", variants)
     from uwinspect.detection.report import showcase_images
-    names = showcase_images(30)
-    name = c[2].selectbox("Image (most defect types first)", names)
+    name = c[2].selectbox("Image (most defect types first)", showcase_images(30))
     conf = c[3].slider("Confidence threshold", 0.05, 0.9, 0.25, 0.05)
-    show_hull = st.checkbox("Draw ship-hull outline", value=False)
+    c2 = st.columns([1, 1, 2])
+    colour_by = c2[0].radio("Colour masks by", ["class", "severity"], horizontal=True)
+    show_hull = c2[1].checkbox("Show ship hull", value=False)
     img_path = D.YOLO_DS / f"liaci_{variant}" / "images" / "test" / name
     rgb = bgr(img_path)
     if rgb is None:
@@ -467,57 +676,81 @@ def page_detection():
         t0 = time.time()
         res = model.predict(rgb[..., ::-1].copy(), conf=conf, device="cpu", imgsz=640, verbose=False)[0]
         dt = time.time() - t0
+    from uwinspect.detection.findings import severity as sev_of
     from uwinspect.detection.liaci import CLASSES
     pred = []
     if res.masks is not None:
-        for cls_, xy, sc in zip(res.boxes.cls.numpy().astype(int), res.masks.xy, res.boxes.conf.numpy()):
-            if len(xy) >= 3:
-                pred.append((CLASSES[cls_], xy.astype(np.int32), float(sc)))
+        # same reference as the risk register: hull UNION all findings, or the whole image if no hull
+        hull = np.zeros((h, w), np.uint8)
+        surface = np.zeros((h, w), np.uint8)
+        polys = [(CLASSES[c], xy.astype(np.int32), float(s)) for c, xy, s in
+                 zip(res.boxes.cls.numpy().astype(int), res.masks.xy, res.boxes.conf.numpy()) if len(xy) >= 3]
+        for name_, pts, _ in polys:
+            cv2.fillPoly(surface, [pts], 1)
+            if name_ == "ship_hull":
+                cv2.fillPoly(hull, [pts], 1)
+        ref = float(surface.sum()) if hull.sum() >= 0.05 * w * h else float(w * h)
+        for name_, pts, sc in polys:
+            m = np.zeros((h, w), np.uint8)
+            cv2.fillPoly(m, [pts], 1)
+            pct = 100.0 * float(m.sum()) / ref
+            pred.append((name_, pts, sev_of(pct), sc, pct))
     cc = st.columns(2)
-    cc[0].image(draw_polys(rgb, gt_polys(variant, "test", name, w, h), show_hull), caption="Expert labels (LIACi)",
-                use_container_width=True)
-    cc[1].image(draw_polys(rgb, [(n, p) for n, p, _ in pred], show_hull),
-                caption=f"{run.name} · {len(pred)} detections · {dt:.1f} s on CPU", use_container_width=True)
+    gt = gt_polys("test", name, w, h)
+    cc[0].image(draw_polys(rgb, gt, show_hull, "class"), use_container_width=True)
+    with cc[0]:
+        S.figcap("01", "expert labels (LIACi)")
+    cc[1].image(draw_polys(rgb, [(n, p, s) for n, p, s, _, _ in pred], show_hull, colour_by), use_container_width=True)
+    with cc[1]:
+        S.figcap("02", f"{D.run_label(run)} · {len(pred)} found · {dt:.1f} s")
+    if colour_by == "severity":
+        S.scale_bar(S.SEVERITY)
     if pred:
-        st.dataframe(pd.DataFrame([{"class": n, "confidence": round(s, 3), "area px": int(cv2.contourArea(p))}
-                                   for n, p, s in pred]).sort_values("confidence", ascending=False),
+        st.dataframe(pd.DataFrame([{"class": n, "severity": s, "area % of surface": round(a, 2), "confidence": round(sc, 3)}
+                                   for n, _, s, sc, a in pred if n != "ship_hull"]).sort_values("area % of surface",
+                                                                                                 ascending=False),
                      hide_index=True, use_container_width=True)
-    saved = sorted((run / "predictions").rglob("*.jpg"))
-    if saved:
-        st.subheader("Saved prediction images (from `uwinspect detector report`)")
-        st.image([str(p) for p in saved[:6]], use_container_width=True)
 
 
 # =====================================================================================
 def page_datasets():
-    st.title("Datasets")
-    st.subheader("Downloaded / used by the pipeline (counts measured now)")
+    S.hero("Datasets", "Real data,", "with licences respected.",
+           "Every image used is real underwater footage or a published benchmark. Counts below are measured "
+           "from the files on disk.")
     st.dataframe(pd.DataFrame(D.downloaded_datasets()), hide_index=True, use_container_width=True)
     rd = D.repo_datasets()
     if rd is not None:
-        with st.expander("Datasets versioned in the repository (`datasets/metadata/datasets.csv`)"):
+        with st.expander("Datasets versioned in the repository"):
             st.dataframe(rd, hide_index=True, use_container_width=True)
-    st.subheader("LIACi: classes and split")
+    S.eyebrow("01", "LIACi: classes and official split")
     cc = D.liaci_class_counts()
     sp = D.liaci_split_counts()
     c = st.columns([2, 1])
     if cc is not None:
-        c[0].altair_chart(alt.Chart(cc).mark_bar().encode(x="instances", y=alt.Y("class", sort="-x"),
-                                                          tooltip=["class", "instances", "images"]).properties(height=280),
-                          use_container_width=True)
+        with c[0]:
+            S.chart(alt.Chart(cc).mark_bar().encode(
+                x="instances", y=alt.Y("class", sort="-x", title=None),
+                color=alt.Color("class", scale=S.scale_for(S.CLASS), legend=None),
+                tooltip=["class", "instances", "images"]), 290)
     if sp:
-        c[1].write("Official split (authors):")
-        c[1].dataframe(pd.DataFrame([sp]).T.rename(columns={0: "images"}), use_container_width=True)
-        c[1].caption("'not_used' = near-duplicates removed by the authors. Our validation set = seeded 10 % of train.")
+        S_ = c[1]
+        S_.markdown(f'<div class="card"><div class="n">AUTHORS\' SPLIT</div><h4>{sp.get("train", 0)} train · '
+                    f'{sp.get("test", 0)} test</h4><p>{sp.get("not_used", 0)} near-duplicates excluded by the authors. '
+                    f'Our validation set is a seeded 10 % of train.</p></div>', unsafe_allow_html=True)
     dec = D.selective_decisions_liaci()
     if dec is not None:
-        st.subheader("Selective rule on LIACi: what it chose per image")
+        S.eyebrow("02", "Selective rule on LIACi")
         c = st.columns(2)
-        c[0].bar_chart(dec["selected"].value_counts())
-        c[1].bar_chart(dec["condition"].value_counts())
-        st.caption("Most LIACi frames come from commercial ROV cameras with automatic colour handling, so they are "
-                   "classified 'clear' and the selective rule keeps the original.")
-    st.subheader("Sample annotated LIACi images")
+        with c[0]:
+            S.chart(alt.Chart(dec).mark_bar().encode(x="count()", y=alt.Y("selected", sort="-x", title=None),
+                                                     color=alt.Color("selected", scale=S.scale_for(S.BRANCH),
+                                                                     legend=None)), 170)
+        with c[1]:
+            S.chart(alt.Chart(dec).mark_bar().encode(x="count()", y=alt.Y("condition", sort="-x", title=None),
+                                                     color=alt.value(S.CYAN)), 170)
+        st.caption("Most LIACi frames come from commercial ROV cameras with automatic colour handling, so the "
+                   "rule classifies them 'clear' and keeps the original.")
+    S.eyebrow("03", "Annotated samples")
     from uwinspect.detection.report import showcase_images
     split = st.radio("Split", ["test", "train"], horizontal=True)
     lab_dir = D.YOLO_DS / "liaci_original" / "labels" / split
@@ -528,43 +761,49 @@ def page_datasets():
     cols = st.columns(len(versions) or 1)
     for col, v in zip(cols, versions):
         rgb = bgr(D.YOLO_DS / f"liaci_{v}" / "images" / split / name)
-        col.image(draw_polys(rgb, gt_polys(v, split, name, rgb.shape[1], rgb.shape[0]), False),
-                  caption=v, use_container_width=True)
-    st.subheader("Paired image datasets")
+        col.image(draw_polys(rgb, gt_polys(split, name, rgb.shape[1], rgb.shape[0]), False), use_container_width=True)
+        with col:
+            S.figcap("", v)
+    S.eyebrow("04", "Paired image benchmark (LSUI)")
     lsui = D.REPO_DATASETS / "underwater_enhancement" / "lsui_dataset" / "LSUI"
     ex = sorted((lsui / "input").glob("*.jpg"))[:200]
     if ex:
         k = st.slider("LSUI pair", 0, len(ex) - 1, 0)
         c = st.columns(2)
-        c[0].image(str(ex[k]), caption=f"input {ex[k].name}", use_container_width=True)
+        c[0].image(str(ex[k]), use_container_width=True)
         g = lsui / "GT" / ex[k].name
         if g.is_file():
-            c[1].image(str(g), caption="reference", use_container_width=True)
+            c[1].image(str(g), use_container_width=True)
+        with c[0]:
+            S.figcap("01", f"input {ex[k].name}")
+        with c[1]:
+            S.figcap("02", "reference")
 
 
 # =====================================================================================
 def page_results():
-    st.title("Final experimental results and comparison graphs")
-    rep = PROJECT_ROOT / "docs" / "EXPERIMENTAL_REPORT.md"
+    S.hero("Results", "The evidence,", "in one place.",
+           "Headline numbers from every experiment, followed by the full generated report.")
     s = D.read_csv(WORKSPACE / "stage_e" / "lsui_test400" / "summary.csv")
     if s is not None:
-        st.subheader("Stage E (LSUI, 400 real pairs): reference metrics per branch")
+        S.eyebrow("01", "Enhancement quality on real underwater images (LSUI)")
         piv = s.pivot(index="branch", columns="metric", values="mean").reset_index()
         cols = st.columns(4)
         for k, m in enumerate(["psnr", "ssim", "lpips", "ciede2000"]):
-            cols[k].altair_chart(alt.Chart(piv).mark_bar().encode(
-                x=alt.X("branch", sort=BRANCH_ORDER), y=m,
-                color=alt.condition(alt.datum.branch == "original", alt.value("#888"), alt.value("#1f77b4"))
-            ).properties(title=m + (" ↑" if m in ("psnr", "ssim") else " ↓"), height=220), use_container_width=True)
-        st.subheader("Do UCIQE/UIQM agree with the reference? (each point = one output image)")
+            with cols[k]:
+                S.chart(alt.Chart(piv).mark_bar().encode(
+                    x=alt.X("branch", sort=BRANCH_ORDER, title=None, axis=alt.Axis(labelAngle=-45)), y=alt.Y(m, title=None),
+                    color=alt.Color("branch", scale=S.scale_for(S.BRANCH), legend=None)
+                ).properties(title=m.upper() + (" ↑" if m in ("psnr", "ssim") else " ↓")), 230)
+        S.eyebrow("02", "Do no-reference scores agree with the reference?")
         pi = D.read_csv(WORKSPACE / "stage_e" / "lsui_test400" / "per_image.csv")
         if pi is not None:
-            st.altair_chart(alt.Chart(pi.sample(min(len(pi), 2400), random_state=0)).mark_circle(size=12, opacity=0.4)
-                            .encode(x="uciqe", y="ssim", color="branch").properties(height=280), use_container_width=True)
-            st.caption("Spearman ρ(UCIQE, SSIM) = −0.44 on this benchmark: a higher UCIQE goes with WORSE structure.")
+            S.chart(alt.Chart(pi.sample(min(len(pi), 2400), random_state=0)).mark_circle(size=14, opacity=0.45).encode(
+                x="uciqe", y="ssim", color=alt.Color("branch", scale=S.scale_for(S.BRANCH))), 290)
+            S.figcap("04", "Spearman ρ(UCIQE, SSIM) = −0.44: higher UCIQE goes with worse structure")
     demo = WORKSPACE / "insp_demo"
     if (demo / "selected" / "selection.json").is_file():
-        st.subheader("Stage C (demo video): safety checks per branch, all clips")
+        S.eyebrow("03", "Safety checks on the demo video")
         rows = []
         for c in D.clips(demo)["clips"]:
             for name, b in D.clip_branches(demo, c["clip_id"]).items():
@@ -573,32 +812,33 @@ def page_results():
                                  ("new_clipping", "extra_flicker_ab", "structure", "uciqe")}})
         df = pd.DataFrame(rows)
         m = st.radio("Metric", ["new_clipping", "extra_flicker_ab", "structure", "uciqe"], horizontal=True)
-        st.altair_chart(alt.Chart(df).mark_bar().encode(x=alt.X("branch", sort=BRANCH_ORDER), y=m, color="clip",
-                                                        xOffset="clip").properties(height=260), use_container_width=True)
-        st.caption("Safety limits: new clipping ≤ 0.01, extra flicker ≤ 0.5. UnDIVE fails both.")
-    st.subheader("Detector study")
-    ce = D.cross_eval()
-    if ce:
-        df = pd.DataFrame([{"model": mm, "test": v, "mask mAP50-95": r["mask_map50_95"]} for mm, d in ce.items()
-                           for v, r in d.items()])
-        st.altair_chart(alt.Chart(df).mark_bar().encode(x="model", y="mask mAP50-95", color="test", xOffset="test")
-                        .properties(height=300), use_container_width=True)
-    else:
-        st.info("Filled in automatically when all detector runs and the cross-evaluation have finished.")
-    st.subheader("Full report")
-    md_file(rep)
+        S.chart(alt.Chart(df).mark_bar().encode(x=alt.X("branch", sort=BRANCH_ORDER, title=None), y=m,
+                                                color="clip", xOffset="clip"), 260)
+        S.figcap("05", "limits: new clipping ≤ 0.01, extra flicker ≤ 0.5")
+    S.eyebrow("04", "Full report")
+    md_file(PROJECT_ROOT / "docs" / "EXPERIMENTAL_REPORT.md")
 
 
 # =====================================================================================
-pages = st.navigation([
-    st.Page(page_overview, title="Overview & tasks", icon="🏠", default=True),
-    st.Page(page_stage_ab, title="Stages A–B: evidence & quality", icon="🔎", url_path="stages-ab"),
-    st.Page(page_stage_c, title="Stage C: enhancement & selection", icon="🎨", url_path="stage-c"),
-    st.Page(page_stage_e_images, title="Stage E: real images", icon="🖼️", url_path="stage-e-images"),
-    st.Page(page_stage_e_temporal, title="Stage E: real video", icon="🎞️", url_path="stage-e-video"),
-    st.Page(page_training, title="Detector training (live)", icon="📈", url_path="training"),
-    st.Page(page_detection, title="Detection results", icon="🎯", url_path="detection"),
-    st.Page(page_datasets, title="Datasets", icon="🗂️", url_path="datasets"),
-    st.Page(page_results, title="Results & graphs", icon="📊", url_path="results"),
-])
+pages = st.navigation({
+    "Overview": [st.Page(page_overview, title="Overview", icon="🏠", default=True)],
+    "Pipeline": [
+        st.Page(page_stage_ab, title="A–B  Evidence & quality", icon="🔎", url_path="stages-ab"),
+        st.Page(page_stage_c, title="C  Enhancement", icon="🎨", url_path="stage-c"),
+        st.Page(page_stage_e_images, title="E  Validation · images", icon="🖼️", url_path="stage-e-images"),
+        st.Page(page_stage_e_temporal, title="E  Validation · video", icon="🎞️", url_path="stage-e-video"),
+    ],
+    "Inspection": [
+        st.Page(page_findings, title="Findings & risk register", icon="🛑", url_path="findings"),
+        st.Page(page_detection, title="Image view", icon="🎯", url_path="detection"),
+    ],
+    "Models": [
+        st.Page(page_models, title="Model comparison", icon="⚖️", url_path="models"),
+        st.Page(page_training, title="Training (live)", icon="📈", url_path="training"),
+    ],
+    "Data & results": [
+        st.Page(page_datasets, title="Datasets", icon="🗂️", url_path="datasets"),
+        st.Page(page_results, title="Results & report", icon="📊", url_path="results"),
+    ],
+})
 pages.run()

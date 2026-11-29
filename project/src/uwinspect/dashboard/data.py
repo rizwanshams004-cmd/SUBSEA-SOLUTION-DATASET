@@ -181,6 +181,21 @@ def selective_decisions_liaci() -> pd.DataFrame | None:
     return read_csv(YOLO_DS / "liaci_selective" / "selective_decisions.csv")
 
 
+# ---------------- findings (risk register) ---------------------------------------------
+def findings_sets() -> list[tuple[str, str]]:
+    """(run name, variant) pairs for which `uwinspect detector findings` has been run."""
+    out = []
+    for p in sorted((RUNS / "detector").glob("*/findings/*_images.csv")) if (RUNS / "detector").is_dir() else []:
+        out.append((p.parent.parent.name, p.name.removesuffix("_images.csv")))
+    return out
+
+
+def findings(run: str, variant: str) -> tuple[pd.DataFrame | None, pd.DataFrame | None, dict | None]:
+    d = RUNS / "detector" / run / "findings"
+    return (read_csv(d / f"{variant}_instances.csv"), read_csv(d / f"{variant}_images.csv"),
+            read_json(d / f"{variant}_summary.json"))
+
+
 # ---------------- tasks (status is derived from files that exist) -------------------------
 def tasks() -> list[dict]:
     insp = inspections()

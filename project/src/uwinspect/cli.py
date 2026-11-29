@@ -69,7 +69,9 @@ def main(argv: list[str] | None = None) -> int:
     pp.add_argument("--config")
 
     pdet = sub.add_parser("detector", help="Phase 7: LIACi defect segmentation study")
-    pdet.add_argument("action", choices=["prepare", "train", "summary", "report"])
+    pdet.add_argument("action", choices=["prepare", "train", "summary", "report", "findings"])
+    pdet.add_argument("--run", help="run folder name (findings)")
+    pdet.add_argument("--conf", type=float, default=0.25)
     pdet.add_argument("--variant", default="conservative", help="enhancement branch for enhanced data")
     pdet.add_argument("--regime", choices=["R1_original", "R2_enhanced", "R3_mixed", "R4_control"])
     pdet.add_argument("--model", default="yolo11s-seg.pt")
@@ -138,6 +140,11 @@ def main(argv: list[str] | None = None) -> int:
             res = train_regime(args.regime, args.variant, args.model, args.epochs, batch=args.batch,
                                seed=args.seed)
             print(json.dumps(res["test"], indent=2))
+        elif args.action == "findings":
+            import os
+            os.environ["CUDA_VISIBLE_DEVICES"] = "-1"  # CPU only: safe while the GPU trains
+            from .detection.findings import compute
+            compute(args.run, args.variant, conf=args.conf)
         elif args.action == "report":
             from .detection import report
             report.cross_evaluate()
@@ -157,9 +164,11 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["CUDA_VISIBLE_DEVICES"] = "-1"  # read-only dashboard: never use the GPU
         app = Path(__file__).resolve().parent / "dashboard" / "app.py"
         print(f"dashboard: http://localhost:{args.port}")
+        theme = ["--theme.base", "dark", "--theme.primaryColor", "#00B4D8", "--theme.backgroundColor", "#0A1F3C",
+                 "--theme.secondaryBackgroundColor", "#0E2747", "--theme.textColor", "#E8EEF6"]
         return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.port", str(args.port),
                                 "--server.address", "127.0.0.1", "--server.headless", "true",
-                                "--browser.gatherUsageStats", "false"])
+                                "--browser.gatherUsageStats", "false", *theme])
     elif args.cmd == "verify":
         from .stage_a_ingest import verify
         res = verify(args.inspection)
