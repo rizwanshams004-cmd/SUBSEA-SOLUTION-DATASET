@@ -1,0 +1,73 @@
+# Inspection platform layer (database, assessment, risk, recommendations, PDF report)
+
+This is the part of the proposal that turns detections into what an inspection client uses: a record of the
+inspection, findings located on components, a severity and a priority, a recommended action with its basis,
+and a PDF report. Everything here runs on the CPU (`src/uwinspect/platform/`), so it can be developed and used
+while the GPU trains.
+
+```
+images ──► instance masks ──► assessment.py ──► db.py (SQLite) ──► report_pdf.py ──► PDF
+           (YOLO model or     component, severity,   inspections, evidence     maintenance plan, worklist,
+            expert labels)    condition state, risk  SHA-256, findings,        evidence, rules, limitations,
+                              recommendations.py     recommendations, reports  evidence manifest
+```
+
+## Commands
+
+```powershell
+# a model-based inspection of the grouped LIACi validation images, with the PDF report
+uwinspect inspect --liaci val --asset "LIACi ship hulls" --date 2026-11-30 --model D:\FYP\runs\phase0\G1_baseline\weights\best.pt --report --eval-json D:\FYP\runs\phase0\G1_baseline\eval_val.json
+# a reference inspection from the expert annotations (checks the rules without detector errors)
+uwinspect inspect --liaci val --asset "LIACi ship hulls" --date 2026-11-30 --model expert --report
+# any folder of images
+uwinspect inspect --images D:\some\frames --asset "Tank test object" --date 2026-12-05 --model <best.pt> --report
+# report again from the database; agreement of model-based and expert-based assessment
+uwinspect report --inspection 1
+uwinspect assess-validate --model <best.pt> --split val --out D:\FYP\workspace\assess_val.json
+python -m uwinspect.platform.sensitivity --inspection 1
+```
+Database: `D:\FYP\workspace\inspections.sqlite`; evidence images and reports: `D:\FYP\workspace\inspections\<id>\`.
+The dashboard page **Inspection records & reports** reads the database (read-only) and offers the PDF and the
+worklist CSV for download.
+
+## Rules (all transparent project rules for decision support)
+
+| Step | Rule |
+|---|---|
+| Component | the component mask (valve, sea chest grating, propeller, anode, bilge keel, hull) overlapping the finding most, after dilating the finding by 7 px; a specific component wins over the hull plating it sits on |
+| Severity on a component | share of that component affected: Light < 5 %, Moderate ≤ 25 %, Heavy above |
+| Severity on hull plating | share of the inspected surface: Light < 1 %, Moderate ≤ 5 %, Heavy above |
+| Risk score | defect consequence (defect 3, corrosion 3, paint peel 2, marine growth 1) × component criticality (valve 3, sea chest 3, propeller 3, hull 2, bilge keel 2, anode 1) × severity (1/2/3); marine growth on a sea chest grating counts as criticality 3 (blocked intake) |
+| Priority | P1 ≥ 18, P2 ≥ 8, else P3; confidence < 0.5 → flagged "confirm on the video" |
+| Condition state per component | CS1 no finding · CS2 only light · CS3 any moderate · CS4 any heavy or any structural "defect" (by analogy with AASHTO/BIRM condition states) |
+| Recommendation | first matching row of a 16-rule table (`recommendations.py`); each row names its basis: ISO 4628-3, ISO 12944, IMO 2023 biofouling guidelines, DNV-RP-B401, class survey practice. The thresholds and time frames are project rules, not values from those documents |
+
+What is *not* claimed: no structural-integrity or fitness-for-service assessment. Areas are image pixels, not
+calibrated m². Every report and every recommendation carries "decision support only, engineer review
+required".
+
+## Evidence so far
+
+**Reference inspection #1** (expert annotations, 239 grouped-validation images): 951 findings, of which
+28 are P1, 215 P2 and 708 P3. The 22-page PDF was generated in 9.3 s.
+
+**Sensitivity of the priority rule** (same 951 findings; `inspections/1/sensitivity.json`):
+
+| severity bands × | priority bands × | findings whose priority changes | P1 / P2 / P3 |
+|---|---|---|---|
+| 1.0 | 1.0 | (reference) | 28 / 215 / 708 |
+| 0.8 | 1.0 | 3.8 % | 34 / 239 / 678 |
+| 1.2 | 1.0 | 2.7 % | 24 / 197 / 730 |
+| 1.0 | 0.8 | 0 % | 28 / 215 / 708 |
+| 1.0 | 1.2 | 14.7 % | 7 / 117 / 827 |
+
+Reading: the severity bands matter little. The priority bands are stable when lowered, because risk scores
+are products of small integers (…, 8, 9, 12, 18, 27). Raising them moves the 18-point findings from P1 to P2
+(for example, a moderate corrosion on a valve). That is a deliberate judgement and should be confirmed with
+the supervisor.
+
+**Model vs expert agreement** (`uwinspect assess-validate`): added once the leakage-safe G1 detector is
+trained; see `MASTER_TRACKER.md`.
+
+Tests: `tests/test_platform.py` (component assignment, severity, overrides, rule coverage, kappa, database
+round trip with history comparison and cascade delete, PDF generation).

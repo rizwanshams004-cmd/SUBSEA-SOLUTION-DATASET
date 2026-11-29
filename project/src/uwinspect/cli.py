@@ -90,9 +90,34 @@ def main(argv: list[str] | None = None) -> int:
     pex.add_argument("--epochs", type=int, default=40)
     pex.add_argument("--seed", type=int, default=0)
     pex.add_argument("--split", choices=["val", "test"], default="val")
+    pex.add_argument("--scheme", choices=["grouped", "official"], default="grouped",
+                     help="LIACi split scheme for training (official leaks neighbouring frames)")
 
     pdash = sub.add_parser("dashboard", help="local dashboard: http://localhost:8501")
     pdash.add_argument("--port", type=int, default=8501)
+
+    pin = sub.add_parser("inspect", help="images -> findings, condition, risk, recommendations -> database")
+    pin.add_argument("--images", help="folder of images or a .txt list (default: LIACi grouped split, see --liaci)")
+    pin.add_argument("--liaci", choices=["val", "test", "train"], help="use this LIACi grouped split as input")
+    pin.add_argument("--asset", required=True)
+    pin.add_argument("--date", required=True)
+    pin.add_argument("--model", required=True, help="path to best.pt, or 'expert' for the expert annotations")
+    pin.add_argument("--scheme", default="grouped", help="split the model was evaluated on (grouped/official)")
+    pin.add_argument("--source", default="")
+    pin.add_argument("--db", default=None)
+    pin.add_argument("--report", action="store_true", help="also build the PDF report")
+    pin.add_argument("--eval-json", default=None, help="model validation scores to print in the report")
+
+    prep = sub.add_parser("report", help="PDF inspection report from the database")
+    prep.add_argument("--inspection", type=int, required=True)
+    prep.add_argument("--db", default=None)
+    prep.add_argument("--eval-json", default=None)
+
+    sub.add_parser("rule-study", help="redesign the selective rule on LSUI validation, test once (CPU)")
+    pav = sub.add_parser("assess-validate", help="model-based vs expert-mask assessment agreement")
+    pav.add_argument("--model", required=True)
+    pav.add_argument("--split", default="val", choices=["val", "test"])
+    pav.add_argument("--out", required=True)
 
     pv = sub.add_parser("verify")
     pv.add_argument("inspection")
@@ -176,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
         use_data_drive_for_caches()
         from .detection import experiments as ex
         if args.action == "train":
-            ex.train(args.name, args.imgsz, args.batch, args.cls_pw, args.rfs, args.epochs, args.seed)
+            ex.train(args.name, args.imgsz, args.batch, args.cls_pw, args.rfs, args.epochs, args.seed, split=args.scheme)
         else:
             print(json.dumps(ex.evaluate(args.name, args.split), indent=2))
     elif args.cmd == "dashboard":
@@ -190,6 +215,34 @@ def main(argv: list[str] | None = None) -> int:
         return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.port", str(args.port),
                                 "--server.address", "127.0.0.1", "--server.headless", "true",
                                 "--browser.gatherUsageStats", "false", *theme])
+    elif args.cmd in ("inspect", "report"):
+        from .platform import db as DB
+        from .platform import report_pdf
+        dbp = Path(args.db) if args.db else DB.DEFAULT_DB
+        if args.cmd == "inspect":
+            from .platform.run import liaci_images, run_inspection
+            labels_for = None
+            if args.liaci:
+                imgs, labels_for = liaci_images(args.liaci)
+            else:
+                src = Path(args.images)
+                imgs = ([Path(l.strip()) for l in src.read_text().splitlines() if l.strip()] if src.suffix == ".txt"
+                        else sorted(q for q in src.iterdir() if q.suffix.lower() in (".jpg", ".jpeg", ".png")))
+            iid = run_inspection(imgs, args.asset, args.date, args.model, args.scheme,
+                                 args.source or (f"LIACi grouped {args.liaci}" if args.liaci else str(args.images)),
+                                 db_path=dbp, labels_for=labels_for)
+        else:
+            iid = args.inspection
+        if args.cmd == "report" or args.report:
+            print(f"report: {report_pdf.build(iid, dbp, Path(args.eval_json) if args.eval_json else None)}")
+    elif args.cmd == "rule-study":
+        from .enhance.rule_study import run as rule_run
+        r = rule_run()
+        print(json.dumps({"chosen": r["chosen"], "validation": r["rules"], "test": r["test"]}, indent=1))
+    elif args.cmd == "assess-validate":
+        from .platform.validate import validate
+        r = validate(Path(args.model), args.split, out=Path(args.out))
+        print(json.dumps(r["overall"], indent=1, default=str))
     elif args.cmd == "verify":
         from .stage_a_ingest import verify
         res = verify(args.inspection)

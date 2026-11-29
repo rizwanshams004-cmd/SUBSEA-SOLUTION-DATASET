@@ -76,6 +76,8 @@ conservative +0.0111 (warp error). UnDIVE was fine-tuned on UVE-38K, so its refe
 **UIEB (890 pairs):** benchmark running at the time of writing. UnDIVE was trained on UIEB (not leakage-free).
 
 ### 2.3 Detection study (LIACi, 191 official test images; `runs/detector/cross_eval.json`)
+
+> **Potentially optimistic (official split).** These scores use the LIACi authors' train/test split, in which 97 % of test frames have a training frame within +-2 frame numbers of the same video. They are kept unchanged for the record, but they partly measure recognition of neighbouring frames. Leakage-safe scores on the scene-grouped split (G1 onward) are in `runs/phase0/G*` and docs/DATASET_SURVEY.md; use those for claims.
 Mask mAP50-95 when the same preparation is used for training and testing:
 original **0.350**, selective 0.344, conservative 0.334, UVE-Net 0.324. Best model overall: original + selective
 mixed training, 0.356 / 0.357. One training run (seed 0) per model.

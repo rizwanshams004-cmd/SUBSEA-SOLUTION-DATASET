@@ -106,13 +106,40 @@ split. That drop is the honest number, not a regression.
 | DamCrack (11 288), DamSegment (3 500), SDNET2018 | in-air concrete | only if more crack pre-training is needed |
 | Gas-leak bubble benchmarks (8 622 imgs; 30 000 synthetic) | full text / data not available | — |
 
+### 4b. Second search round (30 Nov 2026): corrosion, coating, biofouling, deformation, pipeline damage
+
+Newly found and **being downloaded** (licence checked through the repository APIs):
+
+| id | Source · licence | Environment | Content | Use |
+|---|---|---|---|---|
+| `biofouling_mannix` | [figshare 26537158](https://doi.org/10.6084/m9.figshare.26537158) (Mannix et al.; Bloomfield et al., *Sci. Rep.* 2021) · CC BY 4.0 | **real underwater**: in-water hull surveys (~300 vessels, AU / NZ / US) + ROV video of 2 vessels | ~10 000 images, **image-level** fouling severity (SLoF 0–2), **paint quality 1–3**, niche areas, original LoF 0–5; expert and crowd agreement subsets | biofouling-severity and coating-condition classifiers; real ROV video for the virtual-ROV mode. Possibly overlaps the NZ MPI images (to be checked) |
+| `anode_inesctec` | [INESC TEC nis-2024-005](https://doi.org/10.25747/waw7-2f33) (Dionísio, Leite, Pinto 2024) · CC BY-SA 4.0 | **real sea** (ATLANTIS test centre, DURIUS buoy) + indoor pool sessions | 18 230 images, YOLO boxes of sacrificial anodes; the DURIUS buoy filmed on several dates Jul–Oct 2023 | component detection (anode) for component-aware risk; the dated buoy sessions are the **only repeated-inspection series of one man-made asset** found (short, no defect labels) |
+
+Found, not downloaded: Roboflow `hitish/ship_hull` (412 imgs: defect, corrosion, anode, bilge keel, marine growth),
+`object-detection-gzp0r/pipeline-image-detection` (anode, flange, **free span**), `threeteatree/subsea-pipeline`,
+`segmentocean/anode_seg`, `hull-scan-ai/hull-inspection` (hull zones): all need the Roboflow key and a check of
+the environment. IEEE DataPort *Marine Fouling Images* (CC BY 4.0, needs a subscription). Ifremer *Eiffel Tower*
+deep-sea repeat survey 2015–2020 (CC BY-NC-ND; natural vent, poses only), a possible change-detection demo.
+Checked and of low value: VAROS (synthetic, no defects), UCT ship-hull vinyl (printed hull in a tank, no labels),
+AURA (harbour wall anomalies = fish, not damage), Cooperamos UJI pipes (pipe parts only).
+
+Confirmed **dead ends** (reported as such in the thesis): ULTIR underwater corrosion/crack set (links return 404;
+cite O'Byrne & Pakrashi 2017 as unavailable); offshore marine-growth sets of Mai et al. 2025 (commercial),
+Gormley et al. 2018 (industry footage); PPG coating set (Yu et al. 2022); Korean hull-fouling ROV set (no data
+statement); mooring-chain corrosion (not public); subsea pipeline event sets of N-Sea / Fugro papers (not public);
+pipeline sonar with free-span / burial labels (none); HAUV multi-session hull surveys (never released).
+
 ---
 
 ## 5. What no dataset provides (stays a limitation, no fabricated data)
 
-* **Repeated inspections of the same structure**: none found, so predictive analysis cannot be validated on
-  real data. MaVeCoDD contains 2019 and 2020 dry docks, but its authors state that it has no image sequences.
-* **Underwater deformation / dents**: none found.
+* **Repeated inspections of the same structure with defect labels**: none found, so predictive analysis cannot
+  be validated on real data. MaVeCoDD contains 2019 and 2020 dry docks, but its authors state that it has no
+  image sequences. ANODE's dated buoy sessions repeat one asset but carry no defect labels.
+* **Underwater deformation / dents / buckling**: none found, underwater or on hulls and pipes (second search
+  confirmed). This is the clearest data gap.
+* **Pipeline damage** (free spans, exposure, coating damage): only one small unverified Roboflow set with a
+  free-span class.
 * **Expert severity on underwater corrosion**: LIACi gives an ISO 4628-3 Ri grade per image; per-defect
   severity labels exist only in-air (Virginia Tech).
 * **Metric 3D ground truth for ROV inspection of structures**: Aqualoc has COLMAP pseudo ground truth only.

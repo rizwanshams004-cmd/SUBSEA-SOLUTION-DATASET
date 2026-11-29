@@ -81,6 +81,33 @@ REGISTRY = {
         "licence": "CC-BY-4.0", "source": "https://data.mendeley.com/datasets/ry392rp8cj/1", "status": "download",
         "mendeley": "ry392rp8cj",
     },
+    "biofouling_mannix": {
+        "title": "Automating the assessment of biofouling in images and video footage (Mannix et al.; Bloomfield et al., Sci. Rep. 2021)",
+        "category": "biofouling severity + paint quality", "environment": "underwater-real (in-water hull surveys, ROV video)",
+        "annotation": "image-level: fouling severity SLoF 0-2, paint quality 1-3, niche areas, original LoF 0-5; expert / MTurk agreement subsets",
+        "licence": "CC-BY-4.0", "source": "https://doi.org/10.6084/m9.figshare.26537158", "status": "download",
+        "figshare": 26537158, "skip": ["dinov2_vitB14.zip"],
+    },
+    "anode_inesctec": {
+        "title": "ANODE: underwater dataset for sacrificial anode detection (Dionisio, Leite, Pinto; INESC TEC 2024)",
+        "category": "anode (CP) detection", "environment": "underwater-real (sea: ATLANTIS test centre, DURIUS buoy) + pool",
+        "annotation": "YOLO boxes", "licence": "CC-BY-SA-4.0", "source": "https://doi.org/10.25747/waw7-2f33",
+        "status": "download",
+        "files": {
+            "fifish_durius_2023-09-27_1.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/261cf60f-0304-49e9-b635-e2f3fa75bb00/download/fifish_durius_2023-09-27_1.zip",
+            "kame_durius_2023_10_13.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/69ad36e9-97ae-4963-9bea-a8860e8b30a4/download/kame_durius_2023_10_13.zip",
+            "kame_durius_2023_07_06.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/75ad26bf-6bcb-4f8e-b55b-e30beba4f209/download/kame_durius_2023_07_06.zip",
+            "kame_durius_2023_07_05.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/90fd2155-4b81-4900-b57a-5aaa5c4b7b3a/download/kame_durius_2023_07_05.zip",
+            "sample.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/9e71658f-88a2-42f9-a569-6c40493b6c63/download/sample.zip",
+            "kame_cras_pool_2023-11-08.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/c77f9d4a-d56a-4002-88d8-c583c6996398/download/kame_cras_pool_2023-11-08.zip",
+            "kame_durius_2023_10_12.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/cbdf2e3b-bbdd-43f9-989b-63dee49a1ff0/download/kame_durius_2023_10_12.zip",
+            "kame_cras_pool_2023-09-18.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/d551c5d8-54c9-4cfd-a915-8dd8b6d814b4/download/kame_cras_pool_2023-09-18.zip",
+            "readme.txt": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/dfc51110-b1fe-4d15-bc55-7466e7005c01/download/readme",
+            "fifish_durius_2023-09-27_3.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/ea070494-13fa-4e0c-89fb-03a1401d4659/download/fifish_durius_2023-09-27_3.zip",
+            "fifish_durius_2023-09-27_2.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/edc57734-77b1-460f-843b-9045e4986bdc/download/fifish_durius_2023-09-27_2.zip",
+            "kame_durius_2023_09_26.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/f595bfe0-0ea0-4c38-9542-49d7fd754b5c/download/kame_durius_2023_09_26.zip"
+        },
+    },
     "hull_kaggle_dhinesh": {
         "title": "Hull Inspection for ship (Kaggle dhineshbabbu)", "category": "crack (hull)", "environment": "to be verified",
         "annotation": "YOLO txt (to be verified)", "licence": "MIT",
@@ -117,9 +144,13 @@ def fetch(dsid: str) -> None:
         meta = json.load(urllib.request.urlopen(f"https://api.figshare.com/v2/articles/{spec['figshare']}", timeout=60))
         for f in meta["files"]:
             out = raw / f["name"]
+            if f["name"] in spec.get("skip", []):
+                continue
             if not out.exists():
                 print(f"  downloading {f['name']} ({f['size'] / 1e6:.0f} MB)", flush=True)
-                urllib.request.urlretrieve(f["download_url"], out)
+                part = out.with_name(out.name + ".part")
+                urllib.request.urlretrieve(f["download_url"], part)
+                part.replace(out)
     else:
         for name, url in spec["files"].items():
             out = raw / name

@@ -54,7 +54,9 @@ $Studies = @(
     @{ Name = "full study"; Match = "run_full_study\.ps1"; Log = $Log; Done = "^=== done";
        Cmd = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_full_study.ps1 -SkipBaseRegimes -SkipPrepare -Epochs 40 -Uwinspect `"$Uwinspect`"" }
     # Long GPU studies are added here only after they are approved. The Phase 0 screening was put on hold
-    # on 30 Nov 2026 until the dataset survey is done (docs/DATASET_SURVEY.md, section 6).
+    # on 30 Nov 2026 (official split leaks); the grouped-split study G1/G2 was approved the same day.
+    @{ Name = "g study"; Match = "run_g_study\.py"; Log = (Join-Path $LogDir "g_study.log"); Done = "^=== g study done";
+       Cmd = "`"$Python`" scripts\run_g_study.py" }
 )
 foreach ($s in $Studies) {
     $running = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match $s.Match }

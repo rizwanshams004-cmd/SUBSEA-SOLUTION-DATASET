@@ -550,6 +550,10 @@ def page_models():
     if not evals:
         st.info("No finished model yet.")
         return
+    st.warning("These scores use the LIACi authors' official split, in which 97 % of test frames have a "
+               "training frame within ±2 frames of the same video. They are kept for the record but are "
+               "potentially optimistic. Leakage-safe results (scene-grouped split) are listed on the "
+               "Training page as G1, G2 runs.", icon="⚠️")
     base = next((e for e in evals if e["regime"] == "R1_original"), None)
     b = base["test"]["original"]["mask_map50_95"] if base else None
 
@@ -819,6 +823,67 @@ def page_results():
     md_file(PROJECT_ROOT / "docs" / "EXPERIMENTAL_REPORT.md")
 
 
+def page_inspections():
+    S.hero("Inspection records", "Every inspection,", "on record.",
+           "Inspections stored in the inspection database: findings on each component, condition state, "
+           "risk priority, the recommended action and its basis, and the PDF report.")
+    import sqlite3
+    from uwinspect.platform import db as DB
+    if not DB.DEFAULT_DB.is_file():
+        st.info("No inspection database yet. Run `uwinspect inspect --liaci val --asset ... --date ... --model ... --report`.")
+        return
+    con = sqlite3.connect(f"file:{DB.DEFAULT_DB.as_posix()}?mode=ro", uri=True)   # read only
+    con.row_factory = sqlite3.Row
+    rows = [dict(r) for r in con.execute(
+        "SELECT i.id, a.name AS asset, i.date, i.model_run, i.split_scheme, i.potentially_optimistic, i.source, "
+        "(SELECT COUNT(*) FROM media m WHERE m.inspection_id=i.id) AS images, "
+        "(SELECT COUNT(*) FROM finding f WHERE f.inspection_id=i.id) AS findings "
+        "FROM inspection i JOIN asset a ON a.id=i.asset_id ORDER BY i.id DESC")]
+    if not rows:
+        st.info("The database has no inspections yet.")
+        return
+    labels = [f"#{r['id']} · {r['asset']} · {r['date']} · {Path(r['model_run']).parent.parent.name or r['model_run']}"
+              for r in rows]
+    r = rows[labels.index(st.selectbox("Inspection", labels))]
+    s = DB.summary(con, r["id"])
+    if r["model_run"] == "expert":
+        st.info("Reference inspection: findings come from the expert annotations, not from a model.")
+    if r["potentially_optimistic"]:
+        st.warning("The detector of this inspection was evaluated on the official LIACi split: its scores are "
+                   "potentially optimistic.")
+    bp = s["by_priority"]
+    S.kpis([("Images", f"{r['images']}", r["source"]), ("P1 urgent", f"{bp.get('P1', 0)}", "act before next voyage"),
+            ("P2 plan", f"{bp.get('P2', 0)}", "next maintenance window"), ("P3 monitor", f"{bp.get('P3', 0)}", "record")])
+    S.eyebrow("01", "Condition by component")
+    st.dataframe(pd.DataFrame(s["by_component"]), hide_index=True, use_container_width=True)
+    S.eyebrow("02", "Prioritised worklist")
+    wl = pd.DataFrame(DB.worklist(con, r["id"]))
+    if len(wl):
+        wl["image"] = wl.media_path.map(lambda x: Path(x).name)
+        pick = st.multiselect("Priority", ["P1", "P2", "P3"], default=["P1", "P2"])
+        show = wl[wl.priority.isin(pick)][["id", "priority", "risk_score", "defect", "component", "severity",
+                                          "confidence", "verify", "image", "action", "timeframe", "basis"]]
+        st.dataframe(show, hide_index=True, use_container_width=True)
+        st.download_button("Worklist (CSV)", show.to_csv(index=False).encode(), f"worklist_{r['id']}.csv")
+    rep = con.execute("SELECT path, created, seconds FROM report WHERE inspection_id=? ORDER BY id DESC LIMIT 1",
+                      (r["id"],)).fetchone()
+    S.eyebrow("03", "Report")
+    if rep and Path(rep["path"]).is_file():
+        st.caption(f"Generated {rep['created']} in {rep['seconds']:.1f} s")
+        st.download_button("Download PDF report", Path(rep["path"]).read_bytes(), Path(rep["path"]).name,
+                           mime="application/pdf")
+    else:
+        st.caption(f"No report yet: `uwinspect report --inspection {r['id']}`")
+    ev = DB.DEFAULT_DB.parent / "inspections" / str(r["id"]) / "evidence"
+    if ev.is_dir() and len(wl):
+        S.eyebrow("04", "Evidence")
+        top = [n for n in dict.fromkeys(wl.sort_values(["priority", "risk_score"], ascending=[True, False]).image)
+               if (ev / n).is_file()][:6]
+        cols = st.columns(3)
+        for i, n in enumerate(top):
+            cols[i % 3].image(str(ev / n), caption=n, use_container_width=True)
+
+
 # =====================================================================================
 pages = st.navigation({
     "Overview": [st.Page(page_overview, title="Overview", icon="🏠", default=True)],
@@ -831,6 +896,7 @@ pages = st.navigation({
     "Inspection": [
         st.Page(page_findings, title="Findings & risk register", icon="🛑", url_path="findings"),
         st.Page(page_detection, title="Image view", icon="🎯", url_path="detection"),
+        st.Page(page_inspections, title="Inspection records & reports", icon="🗃️", url_path="inspections"),
     ],
     "Models": [
         st.Page(page_models, title="Model comparison", icon="⚖️", url_path="models"),

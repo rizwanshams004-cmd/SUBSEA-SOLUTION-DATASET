@@ -40,9 +40,13 @@ def _fig(src: Path, name: str, width: int = 1600) -> str:
     return f"![{name}](figures/{name})"
 
 
+LEAK_NOTE = "**Potentially optimistic (official split).** These scores use the LIACi authors' train/test split, in which 97 % of test frames have a training frame within +-2 frame numbers of the same video. They are kept unchanged for the record, but they partly measure recognition of neighbouring frames. Leakage-safe scores on the scene-grouped split (G1 onward) are in `runs/phase0/G*` and docs/DATASET_SURVEY.md; use those for claims."
+
+
 def detector_section() -> str:
     det = RUNS / "detector"
     parts = ["## 5. Phase 7: does enhancement help detect real underwater defects?", "",
+             "> " + LEAK_NOTE, "",
              "Dataset: LIACi (1,893 real ship-inspection images; authors' split: 1,233 train / 137 val / 191 test). "
              "Model: YOLO11s-seg (COCO-pretrained), 40 epochs, 640 px, batch 8, seed 0, GTX 1660 SUPER.", "",
              "How to read: rows = how the model was trained; columns = which version of the test images it sees. "
