@@ -78,6 +78,15 @@ def detector_runs() -> list[Path]:
     return sorted(p for p in base.iterdir() if p.is_dir() and not p.name.startswith("_") and (p / "args.yaml").is_file())
 
 
+def study_runs() -> list[Path]:
+    """Leakage-safe G-series (runs/phase0/G*) and external-data runs (runs/ext/**), newest study first."""
+    out = []
+    for base in (RUNS / "phase0", RUNS / "ext"):
+        if base.is_dir():
+            out += sorted(p.parent for p in base.rglob("args.yaml") if not any(x.startswith("_") for x in p.parts))
+    return out
+
+
 def run_args(run: Path) -> dict:
     """Ultralytics args.yaml (flat key: value lines; enough for epochs/batch/model/data)."""
     out = {}

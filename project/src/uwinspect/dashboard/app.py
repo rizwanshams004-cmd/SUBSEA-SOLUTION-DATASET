@@ -467,8 +467,13 @@ illustrative rule.</p></div>""", unsafe_allow_html=True)
 # =====================================================================================
 @st.fragment(run_every="30s")
 def training_panel():
-    runs = D.detector_runs()
+    study = st.session_state.get("train_study", "Leakage-safe studies (G-series, external data)")
+    leak_safe = study.startswith("Leakage")
+    runs = D.study_runs() if leak_safe else D.detector_runs()
     st.caption(f"Live · refreshes every 30 s · {time.strftime('%H:%M:%S')}")
+    if not leak_safe:
+        st.warning("Official LIACi split: these validation scores are potentially optimistic (neighbouring video "
+                   "frames in train and validation).", icon="⚠️")
     if not runs:
         st.info("No training run yet.")
         return
@@ -478,13 +483,17 @@ def training_panel():
         args = D.run_args(r)
         total = int(args.get("epochs", 40))
         done = 0 if df is None else int(df["epoch"].max())
-        state = "finished" if (r / "eval.json").is_file() else ("training" if df is not None else "starting")
-        best = None if df is None else df["metrics/mAP50-95(M)"].max()
-        prog.append({"model": D.run_label(r), "state": state, "epoch": f"{done}/{total}",
+        finished = (r / "eval.json").is_file() or (r / "done.json").is_file()
+        state = "finished" if finished else ("training" if df is not None else "starting")
+        mcol = next((c for c in ("metrics/mAP50-95(M)", "metrics/mAP50-95(B)", "metrics/accuracy_top1")
+                     if df is not None and c in df.columns), None)
+        best = None if mcol is None else df[mcol].max()
+        prog.append({"model": D.run_label(r) if not leak_safe else str(r.relative_to(RUNS)), "state": state, "epoch": f"{done}/{total}",
                      "progress": done / total, "best val mask mAP50-95": best,
                      "minutes": None if df is None else round(df["time"].max() / 60)})
     running = [p for p in prog if p["state"] != "finished"]
-    S.kpis([("Models finished", f"{sum(p['state'] == 'finished' for p in prog)} / {len(D.EXPECTED_RUNS)}", ""),
+    S.kpis([("Models finished", f"{sum(p['state'] == 'finished' for p in prog)} / "
+                                f"{len(prog) if leak_safe else len(D.EXPECTED_RUNS)}", ""),
             ("Training now", running[0]["model"] if running else "—", running[0]["epoch"] if running else "all done"),
             ("Best validation mAP50-95", f"{max(p['best val mask mAP50-95'] or 0 for p in prog):.3f}", "any model")],
            highlight=1)
@@ -493,8 +502,8 @@ def training_panel():
     frames = []
     for r in runs:
         df = D.run_results(r)
-        if df is not None:
-            frames.append(df.assign(run=D.run_label(r)))
+        if df is not None and "metrics/mAP50-95(M)" in df.columns:
+            frames.append(df.assign(run=D.run_label(r) if not leak_safe else str(r.relative_to(RUNS))))
     if not frames:
         return
     all_df = pd.concat(frames)
@@ -522,6 +531,9 @@ def page_training():
            "'accuracy'; the standard measures are precision, recall and mask mAP.")
     st.dataframe(pd.DataFrame(D.EXPECTED_RUNS, columns=["model", "trained on", "question"]), hide_index=True,
                  use_container_width=True)
+    st.radio("Study", ["Leakage-safe studies (G-series, external data)",
+                      "Earlier study (official LIACi split, potentially optimistic)"], key="train_study",
+             horizontal=True)
     training_panel()
     runs = D.detector_runs()
     if runs:
