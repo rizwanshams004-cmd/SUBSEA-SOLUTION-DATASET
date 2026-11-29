@@ -221,6 +221,31 @@ def build_fouling(label: str) -> dict:
     return st
 
 
+def build_anode() -> dict:
+    root = OUT / "ext_anode"
+    sp = json.loads((PREP / "anode_inesctec" / "split.json").read_text())
+    lists = {}
+    for k in ("train", "val", "test"):
+        lists[k] = []
+        for r in sp[k]:
+            img = Path(r["image"])
+            name = f"{r['group']}__{img.parent.parent.name}_{img.name}"
+            dst = root / "images" / k / name
+            link(img, dst)
+            lab = root / "labels" / k / (Path(name).stem + ".txt")
+            if not lab.exists():
+                lab.parent.mkdir(parents=True, exist_ok=True)
+                txt = Path(r["label"]).read_text() if r["label"] else ""
+                lab.write_text("\n".join(l for l in txt.splitlines() if l.strip()) + "\n", encoding="utf-8")
+            lists[k].append(dst.as_posix())
+        (root / f"{k}.txt").write_text("\n".join(lists[k]) + "\n", encoding="utf-8")
+    _yaml(root / "data.yaml", root, ["anode"], {k: str(root / f"{k}.txt") for k in lists})
+    st = {"sources": {"anode_inesctec": "underwater-real (sea) + pool"}, "splits": {k: len(v) for k, v in lists.items()},
+          "task": "detect (boxes)", "split_rule": "by session, chronological"}
+    (root / "provenance.json").write_text(json.dumps(st, indent=2), encoding="utf-8")
+    return st
+
+
 def masks_for(source: str, mask: str) -> dict[int, np.ndarray]:
     if source == "corrosion_vt_cs":
         st = vt_states(mask)
@@ -245,6 +270,7 @@ BUILDERS = {
     "unified_liaci_crack": build_unified,
     "fouling_slof": lambda: build_fouling("slof"),
     "fouling_paint": lambda: build_fouling("paint"),
+    "anode": build_anode,
 }
 
 if __name__ == "__main__":

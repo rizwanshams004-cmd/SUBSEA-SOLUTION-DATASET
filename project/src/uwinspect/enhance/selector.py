@@ -6,7 +6,7 @@
 
 Production table (approach report, "Development Selection and Production Selection"):
     already clear                       -> keep original
-    moderate cast / low contrast        -> conservative branch
+    moderate cast / low contrast        -> UVE-Net-s (v2; v1 used the conservative branch, see PREFERENCE)
     strong but familiar degradation     -> UVE-Net
     no candidate passes the checks      -> original + human review
 (The 'unfamiliar water type -> UnDIVE' row needs a familiarity measure that does
@@ -27,7 +27,10 @@ from . import checks as chk
 
 PREFERENCE = {
     "original": ["original"],
-    "conservative": ["conservative", "conservative_fusion", "original"],
+    # v2 (30 Nov 2026): 'moderate' images go to UVE-Net-s first. Chosen on the LSUI VALIDATION split
+    # (enhance/rule_study.py, rule V4): better than v1 on PSNR, SSIM, LPIPS and CIEDE2000 there; tested once:
+    # LSUI test 18.26 -> 19.94 dB, UIEB test 18.08 -> 19.41 dB. v1 was ["conservative", "conservative_fusion", "original"].
+    "conservative": ["uvenet_s", "conservative_fusion", "conservative", "original"],
     "uvenet": ["uvenet", "uvenet_s", "undive", "conservative_fusion", "conservative", "original"],
     "original+human_review": ["original"],
 }
@@ -85,7 +88,7 @@ class SelectiveBranch(Branch):
     """'selective' as a branch: per image, the approach's selection rule picks the output.
     The last decision is kept in `self.last_decision` for logging."""
     name = "selective"
-    version = "1"
+    version = "2"
 
     def __init__(self, cfg, pipeline_cfg, candidates: list[Branch]):
         super().__init__(cfg)

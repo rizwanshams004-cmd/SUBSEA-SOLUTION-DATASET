@@ -266,8 +266,59 @@ def cross_clean(ids: list[str]) -> dict:
     return dropped
 
 
+# ---- ANODE: split by inspection SESSION (rule fixed before any model was trained) ------------------------
+# Every DURIUS session films the same buoy, so there is no "new asset" to hold out. The realistic question is
+# re-inspection: train on the earlier dives, validate on 12 Oct, test on the LATEST dive (13 Oct) and the
+# later pool session (8 Nov). The 8 Nov pool images are shipped twice (inside the 18 Sep archive as well):
+# only one copy is used. The 'sample' folder is a subset and is not used.
+ANODE_SESSIONS = {
+    "kame_durius_2023_07_05": "train", "kame_durius_2023_07_06": "train", "kame_durius_2023_09_26": "train",
+    "fifish_durius_2023-09-27_1": "train", "fifish_durius_2023-09-27_2": "train", "fifish_durius_2023-09-27_3": "train",
+    "kame_cras_pool_2023-09-18/Kame_CRAS_Pool_2023-09-18/2023_09_18": "train",
+    "kame_durius_2023_10_12": "val",
+    "kame_durius_2023_10_13": "test", "kame_cras_pool_2023-11-08": "test",
+}
+
+
+def prepare_anode() -> dict:
+    root = EXT / "anode_inesctec" / "raw"
+    split = {"train": [], "val": [], "test": []}
+    hashes = {}
+    for sess, side in ANODE_SESSIONS.items():
+        imgs = sorted((root / sess).rglob("images/*.png"))
+        for i in imgs:
+            lab = i.parent.parent / "labels" / (i.stem + ".txt")
+            env = "pool (indoor)" if "pool" in sess else "sea (DURIUS buoy)"
+            split[side].append({"image": i.as_posix(), "label": lab.as_posix() if lab.is_file() else None,
+                                "group": sess.split("/")[0], "environment": env})
+    # cross-split near-duplicate check, bucketed by the top 16 hash bits (exact pairwise is too slow for 18k)
+    import collections as C
+    buckets = C.defaultdict(list)
+    for side, rows in split.items():
+        for r in rows:
+            h = dhash(Path(r["image"]))
+            buckets[h >> 48].append((side, h))
+    cross = sum(1 for b in buckets.values() for i in range(len(b)) for j in range(i + 1, len(b))
+                if b[i][0] != b[j][0] and _near(b[i][1], b[j][1]))
+    stats = {"id": "anode_inesctec", "category": "anode (CP) detection",
+             "environment": "underwater-real (sea, DURIUS buoy) + indoor pool", "annotation_kind": "yolo_box",
+             "rule": "split by session, chronological (see ANODE_SESSIONS)",
+             "images": {k: len(v) for k, v in split.items()},
+             "sessions": {k: sorted({r["group"] for r in v}) for k, v in split.items()},
+             "near_duplicate_pairs_across_splits_bucketed": cross,
+             "duplicates_removed": "8 Nov pool copy inside the 18 Sep archive (367 images); sample folder (15)"}
+    out = PREP / "anode_inesctec"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "split.json").write_text(json.dumps(split, indent=1), encoding="utf-8")
+    (out / "stats.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
+    return stats
+
+
 if __name__ == "__main__":
     ids = sys.argv[1:] or list(READERS)
+    if "anode_inesctec" in ids:
+        ids.remove("anode_inesctec")
+        print(json.dumps(prepare_anode()), flush=True)
     for d in ids:
         s = prepare(d)
         print(json.dumps({k: s[k] for k in ("id", "input_items", "exact_duplicates_removed", "near_duplicate_pairs",

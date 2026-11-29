@@ -4,6 +4,7 @@
 
   G10  biofouling severity SLoF 0/1/2       (Mannix / Bloomfield et al. data, split by VESSEL)
   G11  paint quality 1/2/3                  (same images, same vessel split)
+  G12  sacrificial-anode detector (ANODE, INESC TEC; split by inspection session, test = later dives)
 Evaluated on VALIDATION only (test once, in the final step). Reported against the majority-class baseline,
 because SLoF0 is 76 % of the training images.
 """
@@ -44,6 +45,15 @@ def main():
                 f"macro F1 {r['macro_f1']:.3f}, QWK {r['quadratic_weighted_kappa']}")
         except Exception as exc:
             print(f"WARNING: {name} failed: {exc!r}", flush=True)
+    say("G12 anode detector (REAL sea + pool), chronological session split: test = a later inspection")
+    try:
+        data = X.DS / "ext_anode" / "data.yaml"
+        X.train("G12_anode_det", data, model="yolo11s.pt", epochs=30, imgsz=640, batch=16,
+                environment="underwater-real (sea) + pool")
+        r = X.evaluate("G12_anode_det", data, "val")
+        say(f"G12 val: box mAP50-95 {r['box']['map50_95']:.3f}, mAP50 {r['box']['map50']:.3f}")
+    except Exception as exc:
+        print(f"WARNING: G12 failed: {exc!r}", flush=True)
     say("ext2 study done")
 
 

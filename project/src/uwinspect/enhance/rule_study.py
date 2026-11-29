@@ -8,7 +8,7 @@ recall, new clipping). A selection rule only picks one branch per image, so its 
 the row of the branch it picks. Candidate rules are therefore replayed on those tables.
 
 Candidate rules (all keep the same safety checks; a rejected branch falls through to the next):
-  V0 current       production table (condition -> ordered list), as in selector.PREFERENCE
+  V0 current       production table (condition -> ordered list), selective rule v1 (frozen as V0_TABLE)
   V1 uvenet        always UVE-Net                       V2 uvenet_s   always UVE-Net-s (7x faster)
   V3 fusion        always conservative fusion
   V4 reordered     'moderate' images go to UVE-Net-s first instead of the weak conservative branch
@@ -33,14 +33,19 @@ import numpy as np
 import pandas as pd
 
 from ..paths import WORKSPACE
-from .selector import PREFERENCE
 
 E = WORKSPACE / "stage_e"
 METRICS = {"psnr": 1, "ssim": 1, "lpips": -1, "ciede2000": -1}     # +1 higher is better
+V0_TABLE = {   # selective rule v1 (before 30 Nov 2026), frozen here so V0 keeps its meaning
+    "original": ["original"],
+    "conservative": ["conservative", "conservative_fusion", "original"],
+    "uvenet": ["uvenet", "uvenet_s", "undive", "conservative_fusion", "conservative", "original"],
+    "original+human_review": ["original"],
+}
 ORDERS = {
-    "V0_current": PREFERENCE,
-    "V4_reordered": {**PREFERENCE, "conservative": ["uvenet_s", "conservative_fusion", "conservative", "original"]},
-    "V5_reordered_plus": {**PREFERENCE, "conservative": ["uvenet_s", "conservative_fusion", "conservative", "original"],
+    "V0_current": V0_TABLE,
+    "V4_reordered": {**V0_TABLE, "conservative": ["uvenet_s", "conservative_fusion", "conservative", "original"]},
+    "V5_reordered_plus": {**V0_TABLE, "conservative": ["uvenet_s", "conservative_fusion", "conservative", "original"],
                           "original": ["uvenet_s", "original"]},
 }
 FIXED = {"V1_uvenet": "uvenet", "V2_uvenet_s": "uvenet_s", "V3_fusion": "conservative_fusion"}
