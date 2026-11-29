@@ -71,3 +71,31 @@ trained; see `MASTER_TRACKER.md`.
 
 Tests: `tests/test_platform.py` (component assignment, severity, overrides, rule coverage, kappa, database
 round trip with history comparison and cascade delete, PDF generation).
+
+## Acquisition and virtual ROV mode (`src/uwinspect/acquisition/`)
+
+One `VideoSource` interface for every camera: `FileSource` (a recorded video, optionally paced in real time:
+the **virtual ROV camera**), `WebcamSource`, and `StreamSource` (RTSP/UDP, the Raspberry Pi camera on the
+tether). Telemetry is either `SimulatedTelemetry` (a seeded test dive, every sample labelled
+`source=simulated`) or `MavlinkTelemetry` (ArduSub or its SITL simulator via pymavlink). The recorder writes
+segments with per-frame timestamps, telemetry and gap statistics, and can hand them to Stage A.
+
+```powershell
+uwinspect acquire --source D:\FYP\data\external\biofouling_mannix\raw\vessel1\2.mkv --virtual --start 60 --seconds 60 --out D:\FYP\workspace\acquired\demo --ingest
+uwinspect acquire --source rtsp://192.168.2.2:8554/cam --mavlink udpin:0.0.0.0:14550 --seconds 600 --out D:\FYP\workspace\acquired\dive1
+```
+Dashboard **Live view (virtual ROV)**: replays real ROV hull footage (Mannix et al., CC BY 4.0) with the
+simulated telemetry overlay, saves snapshots as evidence, and analyses a frame on the CPU through the same
+assessment rules. The detector was not trained on that footage, so its detections there are unvalidated.
+Tested on a synthetic video (`tests/test_acquisition.py`). The MAVLink path is written against the pymavlink
+message set but has **not** been run against ArduSub SITL yet.
+
+## 3D reconstruction (`src/uwinspect/recon/sfm.py`)
+
+Keyframes (the sharpest frame in each 0.5 s window, 960 px) → COLMAP SIFT features, sequential matching,
+incremental mapping (pycolmap 4.2.1, CPU). First real result (vessel1/2.mkv, 30 s from 60 s): 60/60 keyframes
+registered in one model, 7,395 points, 0.58 px mean reprojection error, 2.7 min on the CPU. The dashboard page
+**3D reconstruction** shows the point cloud and the camera path. `scripts/run_recon_study.py` compares
+original vs conservative vs fusion keyframes on five segments (paired, same keyframe times). No ground
+truth exists for this footage, so quality is internal consistency only: no metric scale, refraction not
+modelled.

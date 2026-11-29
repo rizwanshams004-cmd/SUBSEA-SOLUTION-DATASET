@@ -968,6 +968,61 @@ def page_live():
                    "unvalidated.")
 
 
+def page_recon():
+    S.hero("3D reconstruction", "From inspection video", "to a 3D model.",
+           "Keyframes from real ROV footage are reconstructed with COLMAP structure-from-motion (CPU). Geometry is "
+           "relative (no metric scale without a reference object) and refraction at the camera port is not "
+           "modelled.")
+    root = WORKSPACE / "recon"
+    runs = sorted(d for d in root.glob("*") if (d / "recon.json").is_file()) if root.is_dir() else []
+    if not runs:
+        st.info("No reconstruction yet: `uwinspect reconstruct --video <file> --start 60 --seconds 30 --out <folder>`")
+        return
+    study = root / "recon_study.json"
+    if study.is_file():
+        S.eyebrow("01", "Does enhancement help reconstruction?")
+        df = pd.DataFrame(json.loads(study.read_text()))
+        st.dataframe(df, hide_index=True, use_container_width=True)
+        if len(df):
+            agg = df.groupby("version")[["registered_largest", "points", "reproj_px", "models"]].mean().round(3)
+            st.caption("Mean over segments (same keyframe times for every version):")
+            st.dataframe(agg, use_container_width=True)
+    S.eyebrow("02", "Model viewer")
+    d = runs[[r.name for r in runs].index(st.selectbox("Reconstruction", [r.name for r in runs]))]
+    r = json.loads((d / "recon.json").read_text())
+    m = r["models"][0] if r["models"] else None
+    if not m:
+        st.warning("No model could be reconstructed from these keyframes.")
+        return
+    S.kpis([("Keyframes registered", f"{m['registered']}/{r['keyframes']}", f"{len(r['models'])} model(s)"),
+            ("3D points", f"{m['points']:,}", "sparse"), ("Reprojection error", f"{m['mean_reprojection_error_px']:.2f} px", "mean"),
+            ("Track length", f"{m['mean_track_length']:.1f}", "images per point")])
+    import plotly.graph_objects as go
+    import pycolmap
+    rec = pycolmap.Reconstruction(str(d / "sparse" / str(m["id"])))
+    pts = list(rec.points3D.values())
+    rng = np.random.default_rng(0)
+    pick = rng.choice(len(pts), min(len(pts), 20000), replace=False)
+    xyz = np.array([pts[i].xyz for i in pick])
+    rgb = np.array([pts[i].color for i in pick])
+    lo, hi = np.percentile(xyz, 1, 0), np.percentile(xyz, 99, 0)      # drop far outliers for the view
+    keep = np.all((xyz >= lo) & (xyz <= hi), 1)
+    xyz, rgb = xyz[keep], rgb[keep]
+    cams = sorted((im.name, im.projection_center()) for im in rec.images.values() if im.has_pose)
+    cc = np.array([c for _, c in cams])
+    fig = go.Figure([
+        go.Scatter3d(x=xyz[:, 0], y=xyz[:, 1], z=xyz[:, 2], mode="markers", name="points",
+                     marker=dict(size=1.6, color=[f"rgb({a},{b},{c})" for a, b, c in rgb])),
+        go.Scatter3d(x=cc[:, 0], y=cc[:, 1], z=cc[:, 2], mode="lines+markers", name="ROV camera path",
+                     line=dict(color="#00B4D8", width=4), marker=dict(size=2, color="#00B4D8"))])
+    fig.update_layout(height=620, margin=dict(l=0, r=0, t=0, b=0), paper_bgcolor="rgba(0,0,0,0)",
+                      scene=dict(aspectmode="data", xaxis_visible=False, yaxis_visible=False, zaxis_visible=False),
+                      legend=dict(font=dict(color="#E8EEF6")))
+    st.plotly_chart(fig, use_container_width=True)
+    st.caption(f"{len(xyz):,} of {len(pts):,} points shown · enhancement: {r['enhancement']} · "
+               f"source {Path(r['video']).parent.name}/{Path(r['video']).name} from {r['start_s']} s")
+
+
 # =====================================================================================
 pages = st.navigation({
     "Overview": [st.Page(page_overview, title="Overview", icon="🏠", default=True)],
@@ -982,6 +1037,7 @@ pages = st.navigation({
         st.Page(page_detection, title="Image view", icon="🎯", url_path="detection"),
         st.Page(page_live, title="Live view (virtual ROV)", icon="📡", url_path="live"),
         st.Page(page_inspections, title="Inspection records & reports", icon="🗃️", url_path="inspections"),
+        st.Page(page_recon, title="3D reconstruction", icon="🧊", url_path="recon"),
     ],
     "Models": [
         st.Page(page_models, title="Model comparison", icon="⚖️", url_path="models"),

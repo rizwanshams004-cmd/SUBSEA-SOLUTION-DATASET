@@ -125,6 +125,13 @@ def main(argv: list[str] | None = None) -> int:
     paq.add_argument("--max-width", type=int, default=1280)
     paq.add_argument("--ingest", action="store_true", help="hand each segment to Stage A")
 
+    prc = sub.add_parser("reconstruct", help="3D reconstruction (COLMAP SfM, CPU) from a video segment")
+    prc.add_argument("--video", required=True)
+    prc.add_argument("--out", required=True)
+    prc.add_argument("--start", type=float, default=0)
+    prc.add_argument("--seconds", type=float, default=30)
+    prc.add_argument("--enhance", choices=["conservative", "conservative_fusion"], default=None)
+
     pav = sub.add_parser("assess-validate", help="model-based vs expert-mask assessment agreement")
     pav.add_argument("--model", required=True)
     pav.add_argument("--split", default="val", choices=["val", "test"])
@@ -265,6 +272,10 @@ def main(argv: list[str] | None = None) -> int:
             cfg = PipelineConfig.load(None)
             for sp in segs:
                 print(f"ingested -> {ingest(sp, Path(args.out) / 'inspections', cfg, sp.stem)}")
+    elif args.cmd == "reconstruct":
+        from .recon.sfm import run as recon_run
+        r = recon_run(Path(args.video), Path(args.out), args.start, args.seconds, args.enhance)
+        print(json.dumps({k: r[k] for k in ("keyframes", "models", "registered_share_largest", "timing_s")}, indent=1))
     elif args.cmd == "assess-validate":
         from .platform.validate import validate
         r = validate(Path(args.model), args.split, out=Path(args.out))
