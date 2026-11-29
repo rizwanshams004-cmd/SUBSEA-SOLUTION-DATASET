@@ -78,9 +78,21 @@ def main() -> None:
             print(f"skip {name}: frames not found (run download_datasets.py uve38k_part1)")
             continue
         video = out_root / "videos" / f"{name}.mkv"
+        insp = WORKSPACE / f"uve38k_{name}"
+        if video.exists():
+            cap = cv2.VideoCapture(str(video))
+            w_have = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            cap.release()
+            expected = min(a.width, cv2.imread(str(next(iter(sorted(raw.glob("*.jpg")))))).shape[1]) // 2 * 2
+            if w_have != expected:   # made with another --width: rebuild video and inspection
+                import shutil
+                import stat
+                print(f"  {name}: video is {w_have} px, expected {expected} px; rebuilding")
+                video.unlink()
+                if insp.exists():
+                    shutil.rmtree(insp, onerror=lambda f, p, _: (Path(p).chmod(stat.S_IWRITE), f(p)))
         if not video.exists():
             frames_to_video(raw, video, a.frames, a.width)
-        insp = WORKSPACE / f"uve38k_{name}"
         if insp.exists() and not (insp / "selected" / "selection.json").is_file():
             # interrupted (e.g. power cut) before Stage C finished: start this video again
             import shutil
