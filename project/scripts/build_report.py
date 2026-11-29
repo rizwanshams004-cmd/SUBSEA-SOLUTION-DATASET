@@ -123,6 +123,9 @@ def main() -> None:
         "(the forward-backward mask removes the worst pixels).",
         "* **Software versions** differ from the authors' (PyTorch 2.14, timm 1.0.31); strict weight loading confirms identical networks.",
         "* **Ucolor** could not be run (TensorFlow 1.6 stack). UVEB was not downloadable automatically.",
+        "* **Power cuts.** The PC lost power during the study (Windows Kernel-Power event 41). Runs interrupted "
+        "this way were resumed from their last saved epoch (`last.pt`: weights, optimiser and epoch); a resumed run "
+        "is not bit-identical to an uninterrupted one (random data order after the restart differs).",
         "* **GTX 1660 SUPER:** no mixed precision (Ultralytics disables AMP on this GPU), so training uses FP32 and a 92 % memory cap.",
         "",
         "## 7. Reproduce",

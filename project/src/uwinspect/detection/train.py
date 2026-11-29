@@ -68,13 +68,25 @@ def train_regime(name: str, enhancement: str = "conservative", model: str = "yol
     if (run_dir / "eval.json").is_file():  # already finished: restarts are safe and cheap
         print(f"{run}: already trained and evaluated, skipping")
         return json.loads((run_dir / "eval.json").read_text(encoding="utf-8"))
-    if run_dir.exists():  # interrupted run: start clean (Ultralytics would append to results.csv)
-        import shutil
-        shutil.rmtree(run_dir)
     yaml = regime_yaml(run, train_v, val_v, val_v)
-    YOLO(model).train(data=str(yaml), epochs=epochs, imgsz=imgsz, batch=batch, seed=seed,
-                      deterministic=True, patience=patience, workers=2, project=str(RUNS / "detector"),
-                      name=run, exist_ok=True, plots=True, verbose=False)
+    last = run_dir / "weights" / "last.pt"
+    resumed = False
+    if last.is_file():
+        # Interrupted (e.g. power cut): continue from the last finished epoch. last.pt holds the
+        # weights, optimiser state and epoch number, so the run continues exactly where it stopped.
+        try:
+            print(f"{run}: resuming from {last}")
+            YOLO(str(last)).train(resume=True)
+            resumed = True
+        except Exception as exc:  # e.g. last.pt half-written when power was lost
+            print(f"{run}: resume failed ({exc}); restarting this run from scratch")
+    if not resumed:
+        if run_dir.exists():  # start clean (Ultralytics would append to an old results.csv)
+            import shutil
+            shutil.rmtree(run_dir)
+        YOLO(model).train(data=str(yaml), epochs=epochs, imgsz=imgsz, batch=batch, seed=seed,
+                          deterministic=True, patience=patience, workers=2, project=str(RUNS / "detector"),
+                          name=run, exist_ok=True, plots=True, verbose=False)
     best = RUNS / "detector" / run / "weights" / "best.pt"
     result = {"run": run, "regime": name, "enhancement": enhancement, "model": model, "epochs": epochs,
               "imgsz": imgsz, "batch": batch, "seed": seed, "train_on": train_v, "val_on": val_v,
