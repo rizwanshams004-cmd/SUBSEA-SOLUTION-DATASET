@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUBSEA SOLUTION · Underwater inspection</title>
+<meta name="description" content="Final Year Project: selective underwater video enhancement and defect segmentation for ROV inspection.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0A1F3C; --deep:#061528; --panel:#0E2747; --panel-hi:#123158;
+  --cyan:#00B4D8; --cyan-soft:rgba(0,180,216,.14);
+  --text:#E8EEF6; --muted:rgba(232,238,246,.64); --faint:rgba(232,238,246,.38);
+  --line:rgba(255,255,255,.11); --heavy:#EF5350; --moderate:#F5B841; --light:#4F8EF7;
+  --mono:'JetBrains Mono',ui-monospace,monospace; --sans:'Inter',system-ui,sans-serif;
+}
+*{box-sizing:border-box} html{scroll-behavior:smooth}
+body{margin:0;background:var(--deep);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+#ocean{position:fixed;inset:0;z-index:0;display:block}
+#spot{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(520px 520px at var(--mx,50%) var(--my,30%),rgba(0,180,216,.10),transparent 70%)}
+main,header,footer{position:relative;z-index:2}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.mono{font-family:var(--mono)}
+.eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.24em;text-transform:uppercase;color:var(--faint)}
+.eyebrow b{color:var(--cyan);font-weight:500;margin-right:1em}
+.accent{color:var(--cyan)}
+
+/* ---------- nav ---------- */
+header{position:fixed;top:0;left:0;right:0;z-index:20;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+header.solid{background:rgba(6,21,40,.82);backdrop-filter:blur(12px);border-color:var(--line)}
+.nav{display:flex;align-items:center;gap:28px;height:66px}
+.brand{display:flex;align-items:center;gap:11px}
+.brand svg{width:30px;height:30px}
+.brand .w{font-weight:600;letter-spacing:.16em;font-size:1rem}
+.brand .s{font-family:var(--mono);font-size:.6rem;letter-spacing:.3em;color:var(--cyan);display:block;margin-top:1px}
+.links{display:flex;gap:26px;margin-left:auto;font-size:.9rem;color:var(--muted)}
+.links a:hover{color:var(--text)}
+.pill{display:inline-flex;align-items:center;gap:.5em;padding:.62rem 1.25rem;border-radius:999px;font-size:.9rem;font-weight:500;
+  transition:transform .2s,box-shadow .2s,background .2s;white-space:nowrap}
+.pill.primary{background:var(--cyan);color:var(--navy);box-shadow:0 0 0 0 rgba(0,180,216,.5)}
+.pill.primary:hover{transform:translateY(-1px);box-shadow:0 8px 30px -6px rgba(0,180,216,.6)}
+.pill.ghost{border:1px solid rgba(255,255,255,.28)} .pill.ghost:hover{border-color:var(--cyan)}
+.pill .arr{transition:transform .2s} .pill:hover .arr{transform:translateX(3px)}
+
+/* ---------- hero ---------- */
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:80px 0 50px}
+#rig{width:min(980px,96vw);height:min(400px,46vh);display:block;margin:0 auto -10px}
+.hero h1{font-size:clamp(2.4rem,6vw,4.6rem);font-weight:500;letter-spacing:-.035em;line-height:1.02;margin:.35em 0 .35em}
+.hero p{max-width:640px;margin:0 auto;color:var(--muted);font-size:1.08rem;line-height:1.6}
+.cta{display:flex;gap:14px;justify-content:center;margin-top:2rem;flex-wrap:wrap}
+.scroll{margin-top:3.2rem;font-family:var(--mono);font-size:.62rem;letter-spacing:.34em;color:var(--faint)}
+.scroll i{display:block;width:1px;height:38px;margin:10px auto 0;background:linear-gradient(var(--cyan),transparent);animation:drip 2.2s infinite}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+/* ---------- sections ---------- */
+section{padding:120px 0}
+.panel{background:linear-gradient(180deg,rgba(18,49,88,.55),rgba(14,39,71,.35));border:1px solid var(--line);border-radius:26px}
+h2{font-size:clamp(2rem,4.2vw,3.3rem);font-weight:500;letter-spacing:-.03em;line-height:1.05;margin:.4em 0 .4em}
+.lede{color:var(--muted);font-size:1.05rem;line-height:1.65;max-width:620px}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .9s ease,transform .9s ease}
+.reveal.in{opacity:1;transform:none}
+
+/* stages: sticky stepper */
+.stages{display:grid;grid-template-columns:5fr 6fr;gap:60px;align-items:start}
+.stick{position:sticky;top:120px}
+.ring{width:190px;height:190px;margin-top:34px}
+.ring text{font-family:var(--mono);fill:var(--text)}
+.stage{padding:34px 0;border-top:1px solid var(--line);opacity:.35;transition:opacity .5s}
+.stage.on{opacity:1}
+.stage .n{font-family:var(--mono);color:var(--cyan);font-size:.75rem;letter-spacing:.2em}
+.stage h3{font-size:1.75rem;font-weight:500;letter-spacing:-.02em;margin:.35em 0 .3em}
+.stage p{color:var(--muted);line-height:1.6;margin:0 0 .9em}
+.tags{display:flex;gap:18px;flex-wrap:wrap;font-family:var(--mono);font-size:.66rem;letter-spacing:.2em;color:var(--faint);text-transform:uppercase}
+
+/* before/after */
+.ba{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);aspect-ratio:1024/630;cursor:ew-resize;user-select:none;touch-action:none;background:#000}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.ba .after{clip-path:inset(0 0 0 var(--cut,50%))}
+.ba .bar{position:absolute;top:0;bottom:0;left:var(--cut,50%);width:2px;background:var(--cyan);box-shadow:0 0 18px var(--cyan)}
+.ba .knob{position:absolute;top:50%;left:var(--cut,50%);width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
+  background:rgba(6,21,40,.85);border:1px solid var(--cyan);display:grid;place-items:center;font-family:var(--mono);font-size:.8rem;color:var(--cyan)}
+.ba .lab{position:absolute;top:14px;font-family:var(--mono);font-size:.66rem;letter-spacing:.2em;padding:.35rem .7rem;border-radius:999px;background:rgba(6,21,40,.72);border:1px solid var(--line)}
+.ba .l{left:14px} .ba .r{right:14px;color:var(--cyan)}
+.figcap{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.64rem;letter-spacing:.22em;color:var(--faint);text-transform:uppercase;padding-top:.7rem}
+.thumbs{display:flex;gap:12px;margin-top:16px}
+.thumbs button{flex:1;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:none;cursor:pointer;opacity:.55;transition:opacity .2s,border-color .2s;aspect-ratio:16/10}
+.thumbs button.on,.thumbs button:hover{opacity:1;border-color:var(--cyan)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.two{display:grid;grid-template-columns:5fr 7fr;gap:56px;align-items:center}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;text-align:center;padding:70px 40px}
+.stat .num{font-size:clamp(2.6rem,5vw,4.2rem);font-weight:400;letter-spacing:-.04em;line-height:1}
+.stat .u{color:var(--cyan);font-size:.5em;margin-left:.1em}
+.stat .k{font-family:var(--mono);font-size:.64rem;letter-spacing:.24em;color:var(--cyan);text-transform:uppercase;margin-top:1rem}
+.stat .d{color:var(--muted);font-size:.86rem;margin-top:.45rem}
+
+/* findings */
+.find{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+.find img{display:block;width:100%;transition:opacity .5s}
+.find .raw{position:absolute;inset:0;opacity:0}
+.find:hover .raw{opacity:1}
+.find .hint{position:absolute;right:14px;bottom:14px;font-family:var(--mono);font-size:.64rem;letter-spacing:.18em;padding:.35rem .7rem;border-radius:999px;background:rgba(6,21,40,.78);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:1.4rem}
+th{font-family:var(--mono);font-size:.62rem;letter-spacing:.2em;color:var(--faint);text-align:left;font-weight:400;padding:.6rem .4rem;border-bottom:1px solid var(--line);text-transform:uppercase}
+td{padding:.62rem .4rem;border-bottom:1px solid rgba(255,255,255,.06);color:rgba(232,238,246,.86)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:.5em;vertical-align:middle}
+.pri{font-family:var(--mono);font-size:.72rem;padding:.12rem .5rem;border-radius:6px;border:1px solid}
+.scale{display:flex;gap:6px;margin-top:1.4rem}
+.scale div{flex:1;border-top:4px solid;padding-top:.45rem;text-align:center;font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;color:var(--muted)}
+
+/* models */
+.bars{margin-top:2rem}
+.brow{display:grid;grid-template-columns:150px 1fr 64px;gap:16px;align-items:center;padding:.85rem 0;border-bottom:1px solid var(--line)}
+.brow .nm{font-size:.95rem} .brow .nm small{display:block;font-family:var(--mono);font-size:.6rem;letter-spacing:.18em;color:var(--faint);margin-top:.2rem}
+.track{height:10px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden}
+.fill{height:100%;width:0;border-radius:999px;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.brow .v{font-family:var(--mono);text-align:right}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:2.4rem}
+.card{border:1px solid var(--line);border-radius:18px;padding:24px;background:rgba(14,39,71,.45);transition:border-color .3s,transform .3s}
+.card:hover{border-color:rgba(0,180,216,.55);transform:translateY(-3px)}
+.card .n{font-family:var(--mono);font-size:.66rem;letter-spacing:.2em;color:var(--cyan)}
+.card h4{font-weight:500;font-size:1.08rem;margin:.8rem 0 .5rem}
+.card p{color:var(--muted);font-size:.88rem;line-height:1.55;margin:0}
+
+/* refs */
+.refs{margin-top:2rem}
+.ref{display:grid;grid-template-columns:60px 1fr 1fr;gap:20px;padding:1.05rem 0;border-bottom:1px solid var(--line);align-items:baseline}
+.ref .i{font-family:var(--mono);color:var(--cyan);font-size:.72rem}
+.ref .t{font-size:1.02rem} .ref .w{color:var(--muted);font-size:.9rem}
+
+/* closing */
+.closing{text-align:center;padding:110px 40px}
+.closing h2{font-size:clamp(2.2rem,5vw,4rem)}
+footer{border-top:1px solid var(--line);padding:56px 0 40px;color:var(--muted);font-size:.86rem}
+.foot{display:grid;grid-template-columns:2fr 1fr 1.4fr;gap:40px}
+.foot h5{font-family:var(--mono);font-size:.64rem;letter-spacing:.24em;color:var(--cyan);font-weight:400;margin:0 0 1rem;text-transform:uppercase}
+.foot a{display:block;margin:.45rem 0} .foot a:hover{color:var(--text)}
+.attr{margin-top:36px;font-size:.74rem;color:var(--faint);line-height:1.6}
+
+@media (max-width:900px){
+  .links{display:none} .stages,.two{grid-template-columns:1fr;gap:30px} .stick{position:static}
+  .stats{grid-template-columns:1fr 1fr;padding:40px 20px} .cards{grid-template-columns:1fr 1fr}
+  .foot{grid-template-columns:1fr} .ref{grid-template-columns:40px 1fr} .ref .w{grid-column:2} section{padding:80px 0}
+}
+@media (max-width:560px){ .cards{grid-template-columns:1fr} .brow{grid-template-columns:96px 1fr 52px} .wrap{padding:0 16px} }
+@media (prefers-reduced-motion:reduce){ .reveal{opacity:1;transform:none;transition:none} .scroll i{animation:none} }
+</style>
+</head>
+<body>
+<canvas id="ocean" aria-hidden="true"></canvas>
+<div id="spot" aria-hidden="true"></div>
+
+<header id="top">
+  <div class="wrap nav">
+    <a class="brand" href="#" aria-label="SUBSEA SOLUTION home">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="16" r="14.5" stroke="#00B4D8" stroke-opacity=".35"/>
+        <path d="M6.5 12.5a11 11 0 0 1 19 0" stroke="#00B4D8" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M10 14.6a6.6 6.6 0 0 1 12 0" stroke="#00B4D8" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".7"/>
+        <circle cx="16" cy="16.6" r="1.7" fill="#E8EEF6"/>
+        <path d="M5 21.5c2.2-1.6 4.3-1.6 6.5 0s4.3 1.6 6.5 0 4.3-1.6 6.5 0 3.6 1.2 2.5.6" stroke="#E8EEF6" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span><span class="w">SUBSEA</span><span class="s">SOLUTION</span></span>
+    </a>
+    <nav class="links">
+      <a href="#approach">Approach</a><a href="#see">Enhancement</a><a href="#findings">Findings</a>
+      <a href="#models">Results</a><a href="#research">Research</a>
+    </nav>
+    <a class="pill primary" href="http://localhost:8501" target="_blank" rel="noopener">Open dashboard <span class="arr">→</span></a>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <div class="hero wrap">
+    <canvas id="rig" aria-label="Wireframe of a subsea structure being scanned by an ROV"></canvas>
+    <div class="eyebrow reveal"><b>●</b>Final Year Project · BS Computer Science</div>
+    <h1 class="reveal">See the hull clearly.<br><span class="accent">Trust what you see.</span></h1>
+    <p class="reveal">SUBSEA SOLUTION turns murky ROV video into inspection evidence: the original is preserved,
+      every frame is measured, enhancement is applied only where it helps, and defects are located, graded and ranked.</p>
+    <div class="cta reveal">
+      <a class="pill primary" href="http://localhost:8501" target="_blank" rel="noopener">Open the dashboard <span class="arr">→</span></a>
+      <a class="pill ghost" href="#approach">How it works</a>
+    </div>
+    <div class="scroll">SCROLL<i></i></div>
+  </div>
+
+  <!-- STAGES -->
+  <section id="approach">
+    <div class="wrap stages">
+      <div class="stick reveal">
+        <div class="eyebrow"><b>01</b>The approach</div>
+        <h2>Never assume enhancement is <span class="accent">better.</span></h2>
+        <p class="lede">Underwater light loses red first and scatters off particles. Enhancement can recover colour,
+          but it can also invent texture, hide a crack or flicker between frames. So every step is measured, and the
+          original is always a valid answer.</p>
+        <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="78" stroke="rgba(255,255,255,.12)" fill="none"/>
+          <circle id="ringArc" cx="100" cy="100" r="78" stroke="#00B4D8" stroke-width="2" fill="none"
+                  stroke-dasharray="490" stroke-dashoffset="490" transform="rotate(-90 100 100)" style="transition:stroke-dashoffset .8s"/>
+          <g id="ringDots"></g>
+          <text id="ringNum" x="100" y="108" text-anchor="middle" font-size="26">01</text>
+          <text x="100" y="130" text-anchor="middle" font-size="9" fill="rgba(232,238,246,.45)" letter-spacing="3">STAGE</text>
+        </svg>
+      </div>
+      <div>
+        <div class="stage" data-i="0"><div class="n">A · PRESERVE</div><h3>Protect the evidence</h3>
+          <p>A read-only copy of the recording with its SHA-256 fingerprint, the exact timestamp of every frame,
+            and a manifest of every processing step and acceptance check.</p>
+          <div class="tags"><span>SHA-256</span><span>Frame timestamps</span><span>Manifest</span></div></div>
+        <div class="stage" data-i="1"><div class="n">B · MEASURE</div><h3>Measure every frame</h3>
+          <p>Focus, exposure, colour cast, haze, noise and motion are measured for every frame; the video is split
+            into clips and each clip gets a condition and keyframes.</p>
+          <div class="tags"><span>Focus</span><span>Colour cast</span><span>Haze</span><span>Clips</span></div></div>
+        <div class="stage" data-i="2"><div class="n">C · ENHANCE</div><h3>Enhance only where it helps</h3>
+          <p>Six candidates, from the untouched original to published deep models (UVE-Net, UnDIVE). Each must keep
+            structure and edges, add no clipping and no flicker; the selective rule chooses per clip.</p>
+          <div class="tags"><span>Original</span><span>Classical</span><span>UVE-Net</span><span>Safety checks</span></div></div>
+        <div class="stage" data-i="3"><div class="n">E · VALIDATE</div><h3>Prove it on real data</h3>
+          <p>Scored against 400 real paired underwater images that no model was trained on, with confidence
+            intervals and paired tests, and a motion-aligned flicker test on real video.</p>
+          <div class="tags"><span>PSNR · SSIM</span><span>LPIPS</span><span>CIEDE2000</span><span>RAFT</span></div></div>
+        <div class="stage" data-i="4"><div class="n">07 · DETECT</div><h3>Find, grade, rank</h3>
+          <p>A segmentation model outlines corrosion, paint peel, marine growth and defects on real ship-hull
+            inspection images; every finding gets a severity and a priority.</p>
+          <div class="tags"><span>YOLO11-seg</span><span>Severity</span><span>P1 · P2 · P3</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BEFORE / AFTER -->
+  <section id="see">
+    <div class="wrap two">
+      <div class="reveal">
+        <div class="eyebrow"><b>02</b>Enhancement</div>
+        <h2>Drag to see what the <span class="accent">water hides.</span></h2>
+        <p class="lede">Real underwater test images, enhanced with the official UVE-Net weights. Numbers are
+          measured against the benchmark's reference image.</p>
+        <div class="stats" style="grid-template-columns:1fr 1fr;padding:30px 0 0;text-align:left">
+          <div class="stat"><div class="num" id="psnrIn">–</div><div class="k">PSNR before</div></div>
+          <div class="stat"><div class="num" id="psnrOut">–</div><div class="k">PSNR after</div></div>
+        </div>
+      </div>
+      <div class="reveal">
+        <div class="ba" id="ba">
+          <img id="baIn" alt="Raw underwater image">
+          <img id="baOut" class="after" alt="The same image enhanced by UVE-Net">
+          <div class="bar"></div><div class="knob">⟷</div>
+          <span class="lab l">RAW</span><span class="lab r">ENHANCED</span>
+        </div>
+        <div class="figcap"><span>FIG. 01</span><span id="baCap">LSUI test image</span></div>
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section style="padding-top:20px">
+    <div class="wrap">
+      <div class="panel stats reveal" id="stats"></div>
+    </div>
+  </section>
+
+  <!-- FINDINGS -->
+  <section id="findings">
+    <div class="wrap two" style="grid-template-columns:7fr 5fr">
+      <div class="reveal">
+        <div class="find">
+          <img src="assets/findings.jpg" alt="Ship hull with detected paint peel outlined">
+          <img class="raw" src="assets/findings_raw.jpg" alt="The same image without outlines">
+          <span class="hint">HOVER · RAW IMAGE</span>
+        </div>
+        <div class="figcap"><span>FIG. 02</span><span id="findCap">LIACi test image · model outlines</span></div>
+      </div>
+      <div class="reveal">
+        <div class="eyebrow"><b>03</b>Findings</div>
+        <h2>What needs action, <span class="accent">first.</span></h2>
+        <p class="lede">Each outline becomes a finding with its size on the inspected surface, a severity and a
+          priority, and every image gets a rust grade on the ISO 4628-3 Ri scale.</p>
+        <div class="scale">
+          <div style="border-color:#4F8EF7">RI0</div><div style="border-color:#F2E35B">RI1</div><div style="border-color:#F5B841">RI2</div>
+          <div style="border-color:#F39237">RI3</div><div style="border-color:#EE6A3C">RI4</div><div style="border-color:#E53935">RI5</div>
+        </div>
+        <table><thead><tr><th>Finding</th><th>Class</th><th>Severity</th><th>Rank</th></tr></thead><tbody id="findRows"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODELS -->
+  <section id="models">
+    <div class="wrap">
+      <div class="panel reveal" style="padding:56px">
+        <div class="eyebrow"><b>04</b>The research question</div>
+        <h2>Does enhancement help <span class="accent">detection?</span></h2>
+        <p class="lede">The same detector, trained and tested on frames prepared four different ways. Score: mask
+          mAP50-95 on 191 real inspection test images (higher is better).</p>
+        <div class="bars" id="bars"></div>
+        <div class="figcap"><span>FIG. 03</span><span>one training run per model · differences near 0.01 may be noise</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WHO -->
+  <section>
+    <div class="wrap reveal">
+      <div class="eyebrow"><b>05</b>Who it is for</div>
+      <h2>Built for the people <span class="accent">who sign off.</span></h2>
+      <div class="cards">
+        <div class="card"><div class="n">01</div><h4>Integrity engineers</h4><p>Where is the corrosion, how large is it, and how has the grade been reached?</p></div>
+        <div class="card"><div class="n">02</div><h4>Inspection planners</h4><p>A ranked worklist to export, instead of a folder of video.</p></div>
+        <div class="card"><div class="n">03</div><h4>ROV operators</h4><p>Which clips were unusable, and why: blur, exposure, haze or motion.</p></div>
+        <div class="card"><div class="n">04</div><h4>Reviewers</h4><p>The original is kept, every step is logged, every number can be reproduced.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESEARCH -->
+  <section id="research" style="padding-top:40px">
+    <div class="wrap reveal">
+      <div class="eyebrow"><b>06</b>Built on published research</div>
+      <h2>Standing on <span class="accent">peer review.</span></h2>
+      <div class="refs">
+        <div class="ref"><span class="i">01</span><span class="t">UVE-Net · UVEB benchmark</span><span class="w">Xie et al., CVPR 2024: video enhancement model, official weights</span></div>
+        <div class="ref"><span class="i">02</span><span class="t">UnDIVE</span><span class="w">Srinath et al., WACV 2025: generative prior with physics and temporal loss</span></div>
+        <div class="ref"><span class="i">03</span><span class="t">Revised underwater image formation</span><span class="w">Akkaynak &amp; Treibitz, CVPR 2018: why underwater is not fog</span></div>
+        <div class="ref"><span class="i">04</span><span class="t">Enhancement as augmentation</span><span class="w">Saleem et al., WACVW 2026: original, enhanced and mixed training</span></div>
+        <div class="ref"><span class="i">05</span><span class="t">LIACi ship-inspection dataset</span><span class="w">Waszak et al., IEEE JOE 2023: real hull images with expert masks</span></div>
+        <div class="ref"><span class="i">06</span><span class="t">RAFT optical flow</span><span class="w">Teed &amp; Deng, ECCV 2020: motion-aligned flicker test</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding-top:40px">
+    <div class="wrap">
+      <div class="panel closing reveal">
+        <div class="eyebrow"><b>●</b>Live results</div>
+        <h2>Every number above comes<br>from a file you can <span class="accent">open.</span></h2>
+        <p class="lede" style="margin:0 auto">The dashboard shows every stage, the live training curves, the risk
+          register and the full experimental report.</p>
+        <div class="cta"><a class="pill primary" href="http://localhost:8501" target="_blank" rel="noopener">Open the dashboard <span class="arr">→</span></a></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>
+      <a class="brand" href="#" style="margin:0 0 1rem"><span><span class="w">SUBSEA</span><span class="s">SOLUTION</span></span></a>
+      <p style="max-width:360px;line-height:1.6;margin:0">Selective underwater video enhancement and defect
+        segmentation for ROV inspection. Final Year Project, COMSATS University Islamabad, Attock Campus.</p>
+    </div>
+    <div><h5>Explore</h5><a href="#approach">Approach</a><a href="#see">Enhancement</a><a href="#findings">Findings</a><a href="#models">Results</a></div>
+    <div><h5>Run it</h5><a href="http://localhost:8501" target="_blank" rel="noopener">Dashboard · localhost:8501</a>
+      <span class="mono" style="font-size:.74rem;color:var(--faint)">project/docs/REPRODUCE.md</span></div>
+  </div>
+  <div class="wrap attr">
+    Images: LSUI underwater benchmark (test split); LIACi dataset, Waszak et al., IEEE Journal of Oceanic Engineering
+    2023, licensed CC BY-NC-SA 4.0. The outlines drawn on the LIACi image are this project's model predictions.
+    Enhanced images produced with the official UVE-Net weights (Xie et al., CVPR 2024). Non-commercial academic use.
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script>
+(() => {
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const D = window.SUBSEA || {numbers:{}, compare:[], findings:{top:[]}};
+const mouse = {x: innerWidth / 2, y: innerHeight * .35, tx: innerWidth / 2, ty: innerHeight * .35};
+addEventListener('pointermove', e => {
+  mouse.tx = e.clientX; mouse.ty = e.clientY;
+  document.documentElement.style.setProperty('--mx', e.clientX + 'px');
+  document.documentElement.style.setProperty('--my', e.clientY + 'px');
+});
+
+/* ---------- background: marine snow in three depth layers, parallax with the mouse ---------- */
+const sea = document.getElementById('ocean'), sx = sea.getContext('2d');
+let W, H, DPR, flakes = [];
+function sizeSea() {
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  sea.width = W * DPR; sea.height = H * DPR; sea.style.width = W + 'px'; sea.style.height = H + 'px';
+  sx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const n = Math.round(W * H / 5200);
+  flakes = Array.from({length: n}, () => ({x: Math.random() * W, y: Math.random() * H,
+    z: Math.random() ** 1.6 * .9 + .1, r: Math.random() * 1.2 + .3, ph: Math.random() * 6.28}));
+}
+sizeSea(); addEventListener('resize', sizeSea);
+let scrollY0 = 0; addEventListener('scroll', () => scrollY0 = scrollY, {passive: true});
+function drawSea(t) {
+  const g = sx.createLinearGradient(0, 0, 0, H);
+  const depth = Math.min(scrollY0 / (document.body.scrollHeight - H + 1), 1);
+  g.addColorStop(0, `rgb(${10 - 4 * depth},${31 - 10 * depth},${60 - 18 * depth})`);
+  g.addColorStop(1, '#040f1f');
+  sx.fillStyle = g; sx.fillRect(0, 0, W, H);
+  // god rays near the surface
+  sx.save(); sx.globalAlpha = .05 * (1 - depth);
+  for (let i = 0; i < 5; i++) {
+    const x = (i + .5) * W / 5 + Math.sin(t / 4000 + i) * 60 + (mouse.x - W / 2) * .03;
+    const gr = sx.createLinearGradient(x, 0, x + 120, H * .8);
+    gr.addColorStop(0, 'rgba(120,220,255,1)'); gr.addColorStop(1, 'rgba(120,220,255,0)');
+    sx.fillStyle = gr; sx.beginPath(); sx.moveTo(x - 40, 0); sx.lineTo(x + 70, 0); sx.lineTo(x + 260, H); sx.lineTo(x + 60, H); sx.fill();
+  }
+  sx.restore();
+  const ox = (mouse.x - W / 2) / W, oy = (mouse.y - H / 2) / H;
+  for (const f of flakes) {
+    if (!reduce) { f.y -= .12 * f.z + .04; f.x += Math.sin(t / 2600 + f.ph) * .08 * f.z; }
+    if (f.y < -5) { f.y = H + 5; f.x = Math.random() * W; }
+    const px = f.x - ox * 60 * f.z, py = f.y - oy * 40 * f.z - scrollY0 * .08 * f.z;
+    const yy = ((py % H) + H) % H;
+    const d = Math.hypot(px - mouse.x, yy - mouse.y), near = Math.max(0, 1 - d / 220);
+    sx.fillStyle = near > 0 ? `rgba(120,225,245,${.25 + .55 * near})` : `rgba(210,230,245,${.12 + .4 * f.z})`;
+    sx.beginPath(); sx.arc(px, yy, f.r * (.6 + f.z), 0, 6.283); sx.fill();
+  }
+}
+
+/* ---------- hero: wireframe subsea jacket structure + ROV scan, tilts with the mouse ---------- */
+const rig = document.getElementById('rig'), rx = rig.getContext('2d');
+let RW, RH;
+function sizeRig() { const r = rig.getBoundingClientRect(); RW = r.width; RH = r.height;
+  rig.width = RW * DPR; rig.height = RH * DPR; rx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+sizeRig(); addEventListener('resize', sizeRig);
+// build a 4-leg jacket: legs, horizontal frames, X-braces, a deck, two conductor pipes
+const P = [], L = [];
+function pt(x, y, z) { P.push([x, y, z]); return P.length - 1; }
+const levels = 6, base = 1.25, top = .62;
+const ring = [];
+for (let k = 0; k <= levels; k++) {
+  const s = base + (top - base) * k / levels, y = -1 + 2.0 * k / levels;
+  ring.push([[-s, y, -s], [s, y, -s], [s, y, s], [-s, y, s]].map(p => pt(...p)));
+}
+for (let k = 0; k <= levels; k++) for (let i = 0; i < 4; i++) {
+  L.push([ring[k][i], ring[k][(i + 1) % 4]]);
+  if (k < levels) { L.push([ring[k][i], ring[k + 1][i]]); L.push([ring[k][i], ring[k + 1][(i + 1) % 4]]);
+                    L.push([ring[k][(i + 1) % 4], ring[k + 1][i]]); }
+}
+const dk = [[-.95, 1.08, -.95], [.95, 1.08, -.95], [.95, 1.08, .95], [-.95, 1.08, .95]].map(p => pt(...p));
+for (let i = 0; i < 4; i++) { L.push([dk[i], dk[(i + 1) % 4]]); L.push([dk[i], ring[levels][i]]); }
+for (const cx of [-.25, .25]) { const a = pt(cx, -1.05, 0), b = pt(cx, 1.08, 0); L.push([a, b]); }
+// surface points sampled along members (they light up when the scan passes)
+const S = [];
+for (const [a, b] of L) for (let u = .1; u < 1; u += .18) {
+  const A = P[a], B = P[b]; S.push({p: [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u, A[2] + (B[2] - A[2]) * u], hit: 0});
+}
+let yaw = .6, pitch = -.18;
+function proj([x, y, z]) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  let X = x * cy - z * sy, Z = x * sy + z * cy, Y = y * cp - Z * sp; Z = y * sp + Z * cp;
+  const f = 3.6 / (3.6 + Z), sc = Math.min(RW, RH * 1.9) * .155;
+  return [RW / 2 + X * sc * f, RH * .5 - Y * sc * f, Z, f];
+}
+function drawRig(t) {
+  rx.clearRect(0, 0, RW, RH);
+  const tyaw = .6 + (mouse.x / W - .5) * .9 + (reduce ? 0 : t / 26000), tpitch = -.18 + (mouse.y / H - .5) * .35;
+  yaw += (tyaw - yaw) * .05; pitch += (tpitch - pitch) * .05;
+  // water line
+  const wl = proj([0, 1.0, 0])[1];
+  rx.strokeStyle = 'rgba(0,180,216,.18)'; rx.setLineDash([3, 7]); rx.beginPath(); rx.moveTo(0, wl - 4); rx.lineTo(RW, wl - 4); rx.stroke(); rx.setLineDash([]);
+  for (const [a, b] of L) {
+    const A = proj(P[a]), B = proj(P[b]), depth = (A[3] + B[3]) / 2;
+    rx.strokeStyle = `rgba(150,200,235,${.12 + .32 * (depth - .7)})`; rx.lineWidth = .8 + depth * .4;
+    rx.beginPath(); rx.moveTo(A[0], A[1]); rx.lineTo(B[0], B[1]); rx.stroke();
+  }
+  // ROV orbit + scan cone
+  const a = reduce ? 1 : t / 3200, rp = [Math.cos(a) * 2.25, -.25 + Math.sin(t / 2300) * .45, Math.sin(a) * 2.25];
+  const R = proj(rp), dir = Math.atan2(-rp[2], -rp[0]);
+  for (const s of S) {
+    const dx = s.p[0] - rp[0], dz = s.p[2] - rp[2], dy = s.p[1] - rp[1];
+    let da = Math.atan2(dz, dx) - dir; da = Math.atan2(Math.sin(da), Math.cos(da));
+    if (Math.abs(da) < .16 && Math.abs(dy) < .5) s.hit = 1;
+    s.hit *= .968;
+    if (s.hit > .03) { const q = proj(s.p); rx.fillStyle = `rgba(0,200,235,${s.hit * .9})`;
+      rx.beginPath(); rx.arc(q[0], q[1], 1.4 + s.hit * 1.6, 0, 6.283); rx.fill(); }
+  }
+  const c1 = proj([rp[0] + Math.cos(dir - .28) * 2.6, rp[1] + .6, rp[2] + Math.sin(dir - .28) * 2.6]);
+  const c2 = proj([rp[0] + Math.cos(dir + .28) * 2.6, rp[1] - .6, rp[2] + Math.sin(dir + .28) * 2.6]);
+  const cone = rx.createRadialGradient(R[0], R[1], 2, R[0], R[1], Math.hypot(c1[0] - R[0], c1[1] - R[1]));
+  cone.addColorStop(0, 'rgba(0,180,216,.32)'); cone.addColorStop(1, 'rgba(0,180,216,0)');
+  rx.fillStyle = cone; rx.beginPath(); rx.moveTo(R[0], R[1]); rx.lineTo(c1[0], c1[1]); rx.lineTo(c2[0], c2[1]); rx.fill();
+  // ROV body
+  rx.save(); rx.translate(R[0], R[1]); const k = R[3] * 1.1;
+  rx.strokeStyle = '#E8EEF6'; rx.lineWidth = 1.2; rx.fillStyle = 'rgba(6,21,40,.9)';
+  rx.beginPath(); rx.roundRect(-13 * k, -8 * k, 26 * k, 16 * k, 3 * k); rx.fill(); rx.stroke();
+  rx.strokeStyle = '#00B4D8'; rx.beginPath(); rx.moveTo(-13 * k, -3 * k); rx.lineTo(13 * k, -3 * k); rx.stroke();
+  rx.fillStyle = '#00B4D8'; rx.beginPath(); rx.arc(0, 2 * k, 2.4 * k, 0, 6.283); rx.fill();
+  rx.restore();
+  // tether to surface
+  rx.strokeStyle = 'rgba(232,238,246,.25)'; rx.beginPath(); rx.moveTo(R[0], R[1] - 8);
+  rx.quadraticCurveTo(R[0] + 30, (R[1] + wl) / 2, R[0] + 10, wl - 4); rx.stroke();
+}
+
+function loop(t) {
+  mouse.x += (mouse.tx - mouse.x) * .08; mouse.y += (mouse.ty - mouse.y) * .08;
+  drawSea(t); if (rig.getBoundingClientRect().bottom > 0) drawRig(t);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- header, reveal-on-scroll, stage stepper ---------- */
+const head = document.getElementById('top');
+addEventListener('scroll', () => head.classList.toggle('solid', scrollY > 30), {passive: true});
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('in')), {threshold: .15});
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+const dots = document.getElementById('ringDots');
+for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5;
+  dots.insertAdjacentHTML('beforeend', `<circle id="rd${i}" cx="${100 + 78 * Math.cos(a)}" cy="${100 + 78 * Math.sin(a)}" r="5" fill="#061528" stroke="#00B4D8"/>`); }
+const stages = [...document.querySelectorAll('.stage')];
+const so = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  const i = +e.target.dataset.i;
+  stages.forEach((s, j) => s.classList.toggle('on', j === i));
+  document.getElementById('ringNum').textContent = '0' + (i + 1);
+  document.getElementById('ringArc').style.strokeDashoffset = 490 - 490 * (i + 1) / 5;
+  for (let j = 0; j < 5; j++) document.getElementById('rd' + j).setAttribute('fill', j <= i ? '#00B4D8' : '#061528');
+}), {rootMargin: '-45% 0px -45% 0px'});
+stages.forEach(s => so.observe(s));
+
+/* ---------- before / after slider (real images) ---------- */
+const ba = document.getElementById('ba'), inI = document.getElementById('baIn'), outI = document.getElementById('baOut');
+function setCut(p) { ba.style.setProperty('--cut', Math.max(0, Math.min(100, p)) + '%'); }
+function show(c) {
+  inI.src = `assets/compare_${c.id}_input.jpg`; outI.src = `assets/compare_${c.id}_uvenet.jpg`;
+  document.getElementById('psnrIn').innerHTML = `${c.psnr_in}<span class="u">dB</span>`;
+  document.getElementById('psnrOut').innerHTML = `${c.psnr_out}<span class="u">dB</span>`;
+  document.getElementById('baCap').textContent = `LSUI test image ${c.id} · UVE-Net`;
+}
+const th = document.getElementById('thumbs');
+D.compare.forEach((c, i) => {
+  const b = document.createElement('button'); b.innerHTML = `<img src="assets/compare_${c.id}_input.jpg" alt="">`;
+  b.onclick = () => { show(c); [...th.children].forEach(x => x.classList.remove('on')); b.classList.add('on'); };
+  if (i === 0) b.classList.add('on'); th.appendChild(b);
+});
+if (D.compare[0]) show(D.compare[0]);
+let drag = false;
+const move = e => { const r = ba.getBoundingClientRect(); setCut((e.clientX - r.left) / r.width * 100); };
+ba.addEventListener('pointerdown', e => { drag = true; ba.setPointerCapture(e.pointerId); move(e); });
+ba.addEventListener('pointermove', e => drag && move(e));
+ba.addEventListener('pointerup', () => drag = false);
+if (!reduce) { let t0 = null; const intro = t => { t0 ??= t; const k = (t - t0) / 1600; if (k < 1 && !drag) { setCut(50 + Math.sin(k * Math.PI * 2) * 22); requestAnimationFrame(intro); } else if (!drag) setCut(50); };
+  new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { requestAnimationFrame(intro); o.disconnect(); } }), {threshold: .5}).observe(ba); }
+
+/* ---------- stats with count-up ---------- */
+const N = D.numbers || {}, L0 = (N.lsui || {});
+const gain = L0.uvenet && L0.original ? (L0.uvenet.psnr - L0.original.psnr) : null;
+const items = [
+  [gain, 1, '+', 'dB', 'Enhancement gain', 'UVE-Net vs original, 400 real pairs'],
+  [N.findings, 0, '', '', 'Findings located', `on ${N.test_images || '–'} real inspection images`],
+  [N.p1, 0, '', '', 'P1 findings', 'highest priority, act first'],
+  [N.n_models, 0, '', ' models', 'Detectors trained', 'original · enhanced · mixed · selective'],
+];
+document.getElementById('stats').innerHTML = items.map(([v, dp, pre, u, k, d]) =>
+  `<div class="stat"><div class="num" data-v="${v ?? ''}" data-dp="${dp}" data-pre="${pre}" data-u="${u}">–</div><div class="k">${k}</div><div class="d">${d}</div></div>`).join('');
+new IntersectionObserver((es, o) => es.forEach(e => { if (!e.isIntersecting) return; o.disconnect();
+  e.target.querySelectorAll('.num').forEach(el => { const v = parseFloat(el.dataset.v); if (isNaN(v)) return;
+    const dp = +el.dataset.dp, t0 = performance.now();
+    const step = t => { const k = reduce ? 1 : Math.min((t - t0) / 1400, 1), x = v * (1 - (1 - k) ** 3);
+      el.innerHTML = `${el.dataset.pre}${x.toFixed(dp)}<span class="u">${el.dataset.u}</span>`; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step); }); }), {threshold: .4}).observe(document.getElementById('stats'));
+
+/* ---------- findings table (real rows) ---------- */
+const sevC = {Light: '#4F8EF7', Moderate: '#F5B841', Heavy: '#EF5350'}, priC = {P1: '#EF5350', P2: '#F5B841', P3: '#4F8EF7'};
+const F = D.findings || {top: []};
+document.getElementById('findRows').innerHTML = F.top.map(r =>
+  `<tr><td class="mono" style="font-size:.78rem">${r.finding}</td><td>${r.class.replace('_', ' ')}</td>
+   <td><span class="dot" style="background:${sevC[r.severity]}"></span>${r.severity}</td>
+   <td><span class="pri" style="color:${priC[r.priority]};border-color:${priC[r.priority]}66">${r.priority}</span></td></tr>`).join('');
+if (F.image) document.getElementById('findCap').textContent = `LIACi ${F.image} · ${F.n} findings`;
+
+/* ---------- model bars (real scores) ---------- */
+const M = N.models || {}, colours = {original: '#94A3B8', selective: '#F06292', conservative: '#4FD1A5', uvenet: '#00B4D8'};
+const labels = {original: ['No enhancement', 'BASELINE'], selective: ['Selective rule', 'THIS PROJECT'], conservative: ['Conservative', 'ALWAYS ENHANCE'], uvenet: ['UVE-Net', 'ALWAYS ENHANCE']};
+const keys = Object.keys(M).sort((a, b) => M[b] - M[a]), max = Math.max(...Object.values(M), .01);
+document.getElementById('bars').innerHTML = keys.map(k =>
+  `<div class="brow"><div class="nm">${(labels[k] || [k])[0]}<small>${(labels[k] || ['', ''])[1]}</small></div>
+   <div class="track"><div class="fill" data-w="${M[k] / max * 100}" style="background:${colours[k] || '#00B4D8'}"></div></div>
+   <div class="v">${M[k].toFixed(3)}</div></div>`).join('');
+new IntersectionObserver((es, o) => es.forEach(e => { if (!e.isIntersecting) return; o.disconnect();
+  e.target.querySelectorAll('.fill').forEach(f => f.style.width = f.dataset.w + '%'); }), {threshold: .3}).observe(document.getElementById('bars'));
+})();
+</script>
+</body>
+</html>
