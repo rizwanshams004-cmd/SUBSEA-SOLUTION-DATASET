@@ -60,6 +60,10 @@ Then fetch the official models and the benchmark datasets (pinned commits, SHA-2
 | Stage F: local dashboard (`uwinspect dashboard` → http://localhost:8501) | ✅ first version: all stages, live training, CPU detection demo, datasets, results |
 | Stage D (ROI annotation) | ⏳ next |
 
+## Proposal audit and roadmap
+What the approved proposal promised, what is complete / partial / missing (verified against code and results),
+and the phased plan for the rest: [`project/docs/PROPOSAL_AUDIT_AND_ROADMAP.md`](project/docs/PROPOSAL_AUDIT_AND_ROADMAP.md).
+
 ## Working together
 * `main` always passes `pytest`. Pull before you start: `git pull`.
 * Never commit weights, datasets downloaded by scripts, `local_paths.toml`, or outputs.
