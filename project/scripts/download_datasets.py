@@ -84,6 +84,19 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+IMAGE_MAGIC = {".png": b"\x89PNG", ".jpg": b"\xff\xd8", ".jpeg": b"\xff\xd8", ".bmp": b"BM"}
+
+
+def _extraction_ok(out_dir: Path, sample: int = 20) -> bool:
+    """True if the extracted images really are images (checks the first bytes of a sample)."""
+    files = sorted(p for p in out_dir.rglob("*") if p.suffix.lower() in IMAGE_MAGIC)[:sample]
+    for p in files:
+        with open(p, "rb") as fh:
+            if not fh.read(8).startswith(IMAGE_MAGIC[p.suffix.lower()]):
+                return False
+    return True
+
+
 def download(name: str) -> None:
     root = DATA / name
     root.mkdir(parents=True, exist_ok=True)
@@ -108,6 +121,10 @@ def download(name: str) -> None:
             raise SystemExit(f"hash mismatch: {fname}")
         known[fname] = digest
         out_dir = root / Path(fname).stem
+        if out_dir.exists() and not _extraction_ok(out_dir):
+            # e.g. an earlier attempt with Windows 'tar' wrote ENCRYPTED bytes into .png files
+            print(f"{fname}: extracted files are not valid images, extracting again")
+            shutil.rmtree(out_dir)
         if not out_dir.exists() or not any(out_dir.rglob("*.*")):
             out_dir.mkdir(exist_ok=True)
             if path.suffix.lower() == ".zip":

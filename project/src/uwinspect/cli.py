@@ -127,7 +127,8 @@ def main(argv: list[str] | None = None) -> int:
                               args.branches.split(",") if args.branches else None,
                               PipelineConfig.load(args.config),
                               progress=lambda m: print(m, file=sys.stderr, flush=True))
-        print((Path(res["out"]) / "summary.md").read_text(encoding="utf-8"))
+        text = (Path(res["out"]) / "summary.md").read_text(encoding="utf-8")
+        sys.stdout.buffer.write((text + "\n").encode("utf-8"))   # arrows/Greek letters on a cp1252 console
     elif args.cmd == "detector":
         from .paths import use_data_drive_for_caches
         use_data_drive_for_caches()
