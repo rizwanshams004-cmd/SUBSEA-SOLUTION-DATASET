@@ -168,9 +168,18 @@ validation splits, each test split used once per final model:
 | G10 | Fouling severity SLoF 0/1/2 | biofouling_mannix, **split by vessel** | YOLO11s-cls 224 px | ~1 h | accuracy, macro F1, quadratic-weighted kappa vs the majority-class baseline (76 % SLoF0) |
 | G11 | Paint quality 1/2/3 | same | YOLO11s-cls | ~1 h | same |
 
+| G12 | Sacrificial-anode detector | ANODE, split by **session** (train: dives Jul–27 Sep + pool 18 Sep; val: 12 Oct; test: 13 Oct + pool 8 Nov) | YOLO11s det | ~1.5 h | box AP on val; see the caveat below |
+
+**ANODE caveat (measured).** All sea sessions film the same DURIUS buoy, so even a chronological split leaves
+**815 640 near-duplicate image pairs between splits** (dHash distance ≤ 6; ~1.2 % of all train–test pairs).
+G12 therefore measures *re-detection of the same anodes on a later inspection*, the realistic re-inspection
+case, and is **optimistic for a structure the model has never seen**. It must be reported as such.
+Preparation: the 8 Nov pool images are shipped twice (367 duplicates removed), and the 15-image sample folder is
+a subset; 18 230 unique images remain, as stated in the dataset's readme.
+
 Queue as launched (30 Nov 2026, 01:56; each driver waits for the previous one and resumes after a power
 cut): `run_g_study.py` (G1, LSUI val benchmark, rule study, G2) → `run_ext_study.py` (G3a/b, G4a/b/c, G5,
-G6, G9) → `run_ext2_study.py` (G10, G11). Biofouling preparation: 28 exact duplicates removed; the official
+G6, G9) → `run_ext2_study.py` (G10, G11, G12). Biofouling preparation: 28 exact duplicates removed; the official
 split put 20 of its 34 validation vessels in training as well, so we split by vessel (204 / 54 / 50 vessels,
 7 373 / 1 431 / 1 431 images, no vessel and no near-duplicate shared between splits).
 

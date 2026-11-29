@@ -42,5 +42,5 @@ Last update: 30 Nov 2026, 02:25. Leakage-safe results: `RESULTS_GROUPED.md`. Det
 | Multiple seeds / cross-validation | Planned (G7: 3 seeds × grouped 5-fold) |
 | GPU tests skip cleanly without CUDA | **Done** (68 pass with GPU, 3 skip without) |
 | Roboflow datasets | Blocked: needs your free Roboflow API key |
-| ANODE (real-sea anodes, 18k images) | downloading (CC BY-SA) |
+| ANODE (real-sea anodes, 18 230 images) | prepared, split by session; same buoy in every session (815k cross-split near-duplicates), so G12 = re-inspection test, optimistic for new assets |
 | Earlier LIACi detection scores | kept, marked **potentially optimistic** in report, audit, README and dashboard |
