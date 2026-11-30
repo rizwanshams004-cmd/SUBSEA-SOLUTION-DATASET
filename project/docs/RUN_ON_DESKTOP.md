@@ -82,7 +82,29 @@ git commit -m "Describe the change"
 git push
 ```
 
-## 6. Rules (please keep them)
+## 6. Working on your own laptop (for example, on the dashboard's look)
+
+You need Python 3.11 or newer, and Git. The download is about 2.7 GB, because the repository includes some datasets.
+
+```powershell
+git clone -b image-processing-pipeline https://github.com/rizwanshams004-cmd/SUBSEA-SOLUTION-DATASET.git
+cd SUBSEA-SOLUTION-DATASET\project
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\uwinspect.exe dashboard
+```
+
+All 17 dashboard pages open on a laptop without the trained models or prepared data (checked). Pages that need data
+say "not produced yet" instead of showing results. That is enough to change layout, colours and text.
+* **Colours, fonts, headings, cards:** `src/uwinspect/dashboard/style.py` holds the whole theme.
+* **Page content and layout:** `src/uwinspect/dashboard/app.py` has one `page_...()` function per page, and the menu is
+  `st.navigation` at the bottom.
+* **Data loading:** `src/uwinspect/dashboard/data.py`.
+
+Streamlit reloads the page when you save a file (choose "Always rerun" in the browser). Push the changes to the same
+branch, and they can be pulled on the desktop to see them with the real results.
+
+## 7. Rules (please keep them)
 
 * **One GPU job at a time.** The GTX 1660 SUPER has 6 GB. Check with `nvidia-smi` first. Automatic training is paused
   while the file `D:\FYP\.cache\PAUSE_TRAINING` exists.

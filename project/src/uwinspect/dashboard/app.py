@@ -773,7 +773,9 @@ def page_datasets():
     names = showcase_images(30) if split == "test" else sorted(p.stem + ".jpg" for p in lab_dir.glob("*.txt"))[:300]
     name = st.selectbox("Image", names, key="ds_img")
     versions = [v for v in ("original", "conservative", "selective", "uvenet")
-                if (D.YOLO_DS / f"liaci_{v}" / "images" / split / name).is_file()]
+                if name and (D.YOLO_DS / f"liaci_{v}" / "images" / split / name).is_file()]
+    if not versions:
+        st.info("LIACi images are not on this computer (prepared datasets are kept outside git).")
     cols = st.columns(len(versions) or 1)
     for col, v in zip(cols, versions):
         rgb = bgr(D.YOLO_DS / f"liaci_{v}" / "images" / split / name)
