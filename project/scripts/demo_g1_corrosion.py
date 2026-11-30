@@ -1,15 +1,19 @@
 """Quick demo: our YOLO model (G1) detecting corrosion on real underwater LIACi images it never trained on.
 
-    python scripts/demo_g1_corrosion.py
+    python scripts/demo_g1_corrosion.py            (desktop GPU if free, else CPU)
+    python scripts/demo_g1_corrosion.py --cpu      (force CPU, e.g. while training uses the GPU)
 Writes D:/FYP/workspace/demo/g1_corrosion_demo.jpg: left = original image with expert corrosion outline (green),
 right = G1's predicted corrosion masks (red) with confidence. Images = grouped validation/test scenes (unseen).
 """
 import os
 import sys
+import time
 from pathlib import Path
 
-os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+if "--cpu" in sys.argv:
+    os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 import cv2  # noqa: E402
+import torch  # noqa: E402
 import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -18,6 +22,9 @@ from uwinspect.paths import RUNS, WORKSPACE  # noqa: E402
 from ultralytics import YOLO  # noqa: E402
 
 N, CONF = 6, 0.25
+DEV = 0 if torch.cuda.is_available() else "cpu"
+print("device:", torch.cuda.get_device_name(0) if DEV == 0 else "CPU", flush=True)
+T0 = time.time()
 m = YOLO(str(RUNS / "phase0/G1_baseline/weights/best.pt"))
 corr = [k for k, v in m.names.items() if v == "corrosion"][0]
 cands = []
@@ -27,7 +34,7 @@ for split in ("val", "test"):
         g = B.gt(n, img.shape[:2])
         if not g["inst"]:
             continue
-        r = m.predict(img, conf=CONF, imgsz=640, retina_masks=True, verbose=False, device="cpu")[0]
+        r = m.predict(img, conf=CONF, imgsz=640, retina_masks=True, verbose=False, device=DEV)[0].cpu()
         if r.masks is None:
             continue
         keep = [i for i, c in enumerate(r.boxes.cls.numpy().astype(int)) if c == corr]
@@ -67,6 +74,7 @@ sheet = np.vstack([np.vstack([r, np.full((6, r.shape[1], 3), 255, np.uint8)]) fo
 cv2.imwrite(str(out / "g1_corrosion_demo.jpg"), sheet, [cv2.IMWRITE_JPEG_QUALITY, 90])
 for i, r in enumerate(rows):
     cv2.imwrite(str(out / f"g1_corrosion_demo_{i + 1}.jpg"), r, [cv2.IMWRITE_JPEG_QUALITY, 92])
-print(len(cands), "images with G1 corrosion detections; top", len(rows), "written to", out)
+print(len(cands), "images with G1 corrosion detections; top", len(rows), "written to", out,
+      f"({time.time() - T0:.0f} s)")
 for c in cands[:N]:
     print(c[1], round(float(c[0]), 3))
