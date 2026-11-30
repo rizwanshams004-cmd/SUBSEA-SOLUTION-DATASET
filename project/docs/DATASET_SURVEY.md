@@ -129,6 +129,26 @@ Gormley et al. 2018 (industry footage); PPG coating set (Yu et al. 2022); Korean
 statement); mooring-chain corrosion (not public); subsea pipeline event sets of N-Sea / Fugro papers (not public);
 pipeline sonar with free-span / burial labels (none); HAUV multi-session hull surveys (never released).
 
+### 4c. Third search round (30 Nov 2026): structural deformation and coating degradation
+
+| id / name | Source · licence | Environment | Content | Status |
+|---|---|---|---|---|
+| `dent_car_zenodo` | [Zenodo 16654735](https://zenodo.org/records/16654735) (Baig 2025) · CC BY 4.0 | in-air, car body panels | 2 241 images, boxes "dent" | **prepared**: 289 exact duplicates removed (13 %), grouped split 1 366 / 293 / 293, 0 cross-split near-duplicates; G13 queued |
+| `dent_dlr_plates` | [Zenodo 17900121](https://zenodo.org/records/17900121) (vom Schemm, DLR 2025) · MIT | in-air, painted metal plates (specular reflection) | plates part of > 6 000 labelled dent images (3.8 GB) | downloading; label format to check |
+| `coating_twi_iso4628` | [Mendeley v8dv2wm6td](https://doi.org/10.17632/v8dv2wm6td.1) (TWI, Melton 2021) · CC BY 4.0 | in-air coated panels (immersion, salt spray, **offshore**, coastal exposure) | 321 photos; rust rated per ISO 4628-3 (to verify) | downloading; the only public set tied to an ISO 4628 grade. File names repeat across folders, so clashing names get an ID prefix |
+| `paint_defects_hf` | [HF imaadd05/paint-defects-roboflow-main](https://huggingface.co/datasets/imaadd05/paint-defects-roboflow-main) · CC BY 4.0 | in-air, building façades | 665 images: spalling 1 026, crack 742, paint defect 453, delamination 202 | downloaded; low relevance (concrete façades), not trained |
+| Coating Defect Detection (UPV/AIMEN) | [Zenodo 15166405](https://zenodo.org/records/15166405) · CC BY 4.0 | in-air, painted wind-tower steel | 2 697 images, 17.8 GB; painting-process defects (inclusion, pinhole, scratch) | not downloaded: process defects, not ageing |
+| AIRSD (aircraft skin) | paper arXiv 2506.10505, Google Drive | in-air | 8 091 images incl. dent, wrinkle, **paint peeling** | licence not stated: not used |
+| Sewer-ML | vap.aau.dk/sewer-ml (request form) | real in-pipe CCTV | 1.3 M images, includes **Deformation** label | licence unclear, request only |
+| CarDD, container-damage (Roboflow), STEEL-3dPointClouds | various | in-air / synthetic | dents, bent members | research-only licence, API key, or no images |
+
+Confirmed gaps after three searches: **no public underwater dent / deformation imagery**, and **no dataset graded
+on ISO 4628-2 (blistering), -4 (cracking) or -5 (flaking)**. Dead ends: Pardubice ISO 4628-8 panels (on request),
+Yin et al. BMVC 2021 rating set, UMaine corrosion rating DB (link dead), SteelBlastQC (not released), synthetic
+hull coating-peeling set (Ocean Eng. 365, not released). Consequence for the thesis: deformation is covered only by
+an **in-air** dent detector (G13), whose underwater performance cannot be measured. It is opt-in in the
+platform, and its findings are labelled as coming from an in-air model.
+
 ---
 
 ## 5. What no dataset provides (stays a limitation, no fabricated data)
