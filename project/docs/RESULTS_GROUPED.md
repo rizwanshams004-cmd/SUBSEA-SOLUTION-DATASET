@@ -52,3 +52,29 @@ Segment `vessel1_2_s60_original`: 60 2D findings on the registered keyframes (60
 
 Reading the view-consistency number: for compact defects (a corrosion spot, a crack) a small value means the same defect lands in the same place from different views. Area-type findings such as fouling over a whole hull region merge into one large region, and their per-view centroids then move with the camera; a large value there reflects the extent of the region, not a localisation error.
 
+
+## 5. Screening and transfer experiments (grouped validation; decision rules fixed in advance)
+
+| run | change vs G1 | all classes | inspection classes | corrosion | defect | paint peel | marine growth | decision |
+|---|---|---|---|---|---|---|---|---|
+| G1 | baseline (COCO init, 640 px, 40 ep) | 0.239 | 0.088 | 0.037 | 0.092 | 0.138 | 0.085 | reference |
+| G2a | repeat-factor sampling t = 0.3 (30 ep) | 0.234 | 0.076 | 0.040 | 0.043 | 0.135 | 0.088 | rejected (−0.011) |
+| G2b | class-weighted loss cls_pw = 0.5 | 0.243 | 0.080 | 0.037 | 0.064 | 0.134 | 0.084 | rejected (−0.008) |
+| G2c | 1024 px input | 0.225 | 0.076 | 0.039 | 0.044 | 0.135 | 0.085 | rejected (−0.012) |
+| G3b | initialised from in-air corrosion (G3a: VT + Ostrava + MaVeCoDD) | 0.184 | 0.061 | 0.025 | 0.040 | 0.105 | 0.075 | rejected (corrosion −0.012; rule needed +0.01) |
+
+(G3a itself, on in-air validation images: mask mAP50-95 0.113, mAP50 0.269.)
+
+Reading, stated honestly:
+* None of the standard imbalance remedies or the larger input helped on leakage-safe validation. Corrosion moved
+  by at most ±0.003 in G2, which is within noise. The inspection-class mean is dominated by the generic `defect`
+  class, which has only 11 validation instances (one or two detections change its AP by ~0.05). The decision rule
+  therefore reacts mostly to noise in one rare class, and the honest conclusion is "no evidence of improvement",
+  not "these methods hurt".
+* Sequential transfer from in-air corrosion **lowered every class**. A plausible explanation (not tested): a
+  one-class segmenter trained on close-up bridge-steel rust loses the general COCO features that the 10-class
+  hull task needs, and in-air rust colours do not match underwater rust.
+* The platform keeps G1 (the model registry selects by validation score).
+* The bottleneck for corrosion is data: 218 corrosion instances in a training split of only 31 scene groups. The remaining planned
+  levers are G7 (grouped 5-fold × 3 seeds, for honest error bars) and more real underwater corrosion data
+  (Roboflow sets awaiting the API key).
