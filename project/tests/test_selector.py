@@ -41,8 +41,8 @@ def test_cast_image_goes_to_conservative_and_unsafe_branch_is_rejected():
     destroy = _Fake("conservative", lambda x: cv2.GaussianBlur(x, (0, 0), 8))      # texture destroyed
     gentle = _Fake("conservative_fusion", lambda x: np.clip(x.astype(int) + 10, 0, 255).astype(np.uint8))
     out, d = select_for_image(img, {"conservative": destroy, "conservative_fusion": gentle}, cfg)
-    if cond["hint"] == "conservative":
-        assert d["trace"][0].startswith("conservative: rejected")
+    if cond["hint"] == "conservative":           # rule v2: uvenet_s (absent here) -> fusion -> conservative
+        assert d["trace"][0].startswith("uvenet_s: not available")
         assert d["selected"] == "conservative_fusion"
 
 
@@ -58,5 +58,6 @@ def test_nothing_passes_falls_back_to_original_with_review_flag():
 
 def test_rule_matches_approach_table():
     assert PREFERENCE["original"] == ["original"]
-    assert PREFERENCE["conservative"][0] == "conservative"
+    # rule v2 (validated on LSUI validation, docs/RESULTS_SELECTIVE_RULE.md): moderate images try UVE-Net-s first
+    assert PREFERENCE["conservative"][0] == "uvenet_s" and PREFERENCE["conservative"][-1] == "original"
     assert PREFERENCE["uvenet"][0] == "uvenet" and PREFERENCE["uvenet"][-1] == "original"
