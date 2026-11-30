@@ -50,6 +50,18 @@ CREATE TABLE IF NOT EXISTS recommendation (
 CREATE TABLE IF NOT EXISTS report (
     id INTEGER PRIMARY KEY, inspection_id INTEGER NOT NULL REFERENCES inspection(id) ON DELETE CASCADE,
     path TEXT NOT NULL, sha256 TEXT NOT NULL, created TEXT NOT NULL, seconds REAL);
+CREATE TABLE IF NOT EXISTS frame_observation (
+    id INTEGER PRIMARY KEY, inspection_id INTEGER NOT NULL REFERENCES inspection(id) ON DELETE CASCADE,
+    media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+    model TEXT NOT NULL, label TEXT NOT NULL, score REAL, note TEXT);
+CREATE TABLE IF NOT EXISTS model_used (
+    inspection_id INTEGER NOT NULL REFERENCES inspection(id) ON DELETE CASCADE,
+    role TEXT NOT NULL, name TEXT NOT NULL, weights TEXT, validation TEXT, environment TEXT, note TEXT,
+    PRIMARY KEY (inspection_id, role));
+CREATE TABLE IF NOT EXISTS defect3d (
+    id INTEGER PRIMARY KEY, inspection_id INTEGER NOT NULL REFERENCES inspection(id) ON DELETE CASCADE,
+    defect TEXT NOT NULL, views INTEGER, points INTEGER, cx REAL, cy REAL, cz REAL, consistency REAL,
+    recon_dir TEXT);
 CREATE INDEX IF NOT EXISTS finding_priority ON finding (inspection_id, priority, risk_score);
 """
 
@@ -114,6 +126,23 @@ def add_assessment(con, inspection_id: int, media_id: int, result: dict) -> list
         con.execute("INSERT OR REPLACE INTO component_condition VALUES (?,?,?,?,?,?)",
                     (inspection_id, media_id, comp, c["condition_state"], c["findings"], c["affected_pct"]))
     return ids
+
+
+def add_observation(con, inspection_id: int, media_id: int, model: str, label: str, score: float,
+                    note: str | None = None) -> None:
+    con.execute("INSERT INTO frame_observation (inspection_id, media_id, model, label, score, note) VALUES (?,?,?,?,?,?)",
+                (inspection_id, media_id, model, label, score, note))
+
+
+def add_model(con, inspection_id: int, m) -> None:
+    con.execute("INSERT OR REPLACE INTO model_used VALUES (?,?,?,?,?,?,?)",
+                (inspection_id, m.role, m.name, str(m.weights), m.headline(), m.environment, m.note))
+
+
+def observations(con, inspection_id: int) -> list[dict]:
+    q = """SELECT o.model, o.label, COUNT(*) AS frames, AVG(o.score) AS mean_score, MAX(o.score) AS max_score
+           FROM frame_observation o WHERE o.inspection_id=? GROUP BY o.model, o.label ORDER BY o.model, o.label"""
+    return [dict(r) for r in con.execute(q, (inspection_id,))]
 
 
 def add_report(con, inspection_id: int, path: Path, seconds: float) -> None:

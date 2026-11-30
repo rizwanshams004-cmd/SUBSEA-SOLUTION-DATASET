@@ -108,6 +108,25 @@ REGISTRY = {
             "kame_durius_2023_09_26.zip": "https://rdm.inesctec.pt/dataset/27fc7bb7-9fc8-44f4-9f10-77d3f15140c7/resource/f595bfe0-0ea0-4c38-9542-49d7fd754b5c/download/kame_durius_2023_09_26.zip"
         },
     },
+    "dent_car_zenodo": {
+        "title": "Minor Dent Detection Dataset for Car Body Panels (Baig 2025, arXiv 2508.15431)", "category": "deformation (dent)",
+        "environment": "in-air (car body panels)", "annotation": "YOLO boxes, 1 class dent", "licence": "CC-BY-4.0",
+        "source": "https://zenodo.org/records/16654735", "status": "download",
+        "files": {"minor-dent-detection-dataset-v1.0.zip": "https://zenodo.org/api/records/16654735/files/danbaig/minor-dent-detection-dataset-v1.0.zip/content"},
+    },
+    "dent_dlr_plates": {
+        "title": "Dataset for Aircraft Dent Detection utilizing Specular Reflection (vom Schemm, DLR 2025): metal PLATES part",
+        "category": "deformation (dent)", "environment": "in-air (painted metal plates, specular reflection)",
+        "annotation": "dents, labelled with an optical tracking system (format to be verified)", "licence": "MIT",
+        "source": "https://zenodo.org/records/17900121", "status": "download",
+        "files": {"plates-11.08-fulldata-split.zip": "https://zenodo.org/api/records/17900121/files/plates-11.08-fulldata-split.zip/content"},
+    },
+    "coating_twi_iso4628": {
+        "title": "Designing and Evaluating Corrosion Sensing Coatings for Marine Environments (TWI, Melton 2021)",
+        "category": "coating degradation (rust grade ISO 4628-3)", "environment": "in-air (coated panels: immersion, salt spray, offshore, coastal exposure)",
+        "annotation": "photo sets; rust rated per BS EN ISO 4628-3:2016 (to be verified)", "licence": "CC-BY-4.0",
+        "source": "https://doi.org/10.17632/v8dv2wm6td.1", "status": "download", "mendeley": "v8dv2wm6td",
+    },
     "hull_kaggle_dhinesh": {
         "title": "Hull Inspection for ship (Kaggle dhineshbabbu)", "category": "crack (hull)", "environment": "to be verified",
         "annotation": "YOLO txt (to be verified)", "licence": "MIT",
@@ -136,10 +155,16 @@ def fetch(dsid: str) -> None:
     elif "mendeley" in spec:
         meta = json.load(urllib.request.urlopen(urllib.request.Request(
             f"https://data.mendeley.com/public-api/datasets/{spec['mendeley']}", headers={"User-Agent": "dataset-survey"}), timeout=60))
+        names = [f["filename"] for f in meta["files"]]
+        (raw.parent / "mendeley_files.json").write_text(json.dumps(meta["files"], indent=1), encoding="utf-8")
         for f in meta["files"]:
-            out = raw / f["filename"]
+            # several sets repeat a file name in different folders: never let one overwrite another
+            fn = f["filename"] if names.count(f["filename"]) == 1 else f"{f['id'][:8]}_{f['filename']}"
+            out = raw / fn
             if not out.exists():
-                urllib.request.urlretrieve(f["content_details"]["download_url"], out)
+                part = out.with_name(out.name + ".part")
+                urllib.request.urlretrieve(f["content_details"]["download_url"], part)
+                part.replace(out)
     elif "figshare" in spec:
         meta = json.load(urllib.request.urlopen(f"https://api.figshare.com/v2/articles/{spec['figshare']}", timeout=60))
         for f in meta["files"]:

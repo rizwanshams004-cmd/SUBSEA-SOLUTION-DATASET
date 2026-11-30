@@ -22,7 +22,7 @@ from . import db as DB
 from .assessment import COMPONENTS, DEFECTS, assess_image
 
 COLORS = {"corrosion": (40, 110, 230), "paint_peel": (60, 200, 240), "marine_growth": (80, 200, 80),
-          "defect": (60, 60, 235)}           # BGR
+          "defect": (60, 60, 235), "crack": (230, 60, 200)}           # BGR
 PRIO_COLOR = {"P1": (50, 50, 230), "P2": (40, 160, 245), "P3": (170, 170, 170)}
 
 
@@ -52,17 +52,42 @@ class ModelMasks:
         self.model, self.conf = YOLO(str(tmp)), conf
 
     def __call__(self, img: np.ndarray) -> list[tuple[str, np.ndarray, float]]:
-        from ..detection.liaci import CLASSES
+        """Instance masks as (class name, HxW bool mask, confidence). Class names come from the model itself;
+        a box-only detector gives its boxes as rectangular masks."""
         r = self.model.predict(img, conf=self.conf, device="cpu", imgsz=640, retina_masks=True, verbose=False)[0]
         out = []
+        h, w = img.shape[:2]
+        names = r.names
         if r.masks is not None:
-            h, w = img.shape[:2]
             for m, c, s in zip(r.masks.data.cpu().numpy() > 0.5, r.boxes.cls.cpu().numpy().astype(int),
                                r.boxes.conf.cpu().numpy()):
                 if m.shape != (h, w):
                     m = cv2.resize(m.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
-                out.append((CLASSES[c], m, float(s)))
+                out.append((names[int(c)], m, float(s)))
+        elif r.boxes is not None and len(r.boxes):
+            for (x1, y1, x2, y2), c, s in zip(r.boxes.xyxy.cpu().numpy().astype(int), r.boxes.cls.cpu().numpy().astype(int),
+                                              r.boxes.conf.cpu().numpy()):
+                m = np.zeros((h, w), bool)
+                m[max(0, y1):y2, max(0, x1):x2] = True
+                out.append((names[int(c)], m, float(s)))
         return out
+
+
+class ModelLabel:
+    """Image classifier -> (top-1 label, probability)."""
+
+    def __init__(self, weights: Path, threads: int = 4):
+        import torch
+        torch.set_num_threads(threads)
+        from ultralytics import YOLO
+        tmp = CACHE / "inspect" / f"{Path(weights).parent.parent.name}_{Path(weights).name}"
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(weights, tmp)
+        self.model = YOLO(str(tmp))
+
+    def __call__(self, img: np.ndarray) -> tuple[str, float]:
+        r = self.model.predict(img, device="cpu", imgsz=224, verbose=False)[0]
+        return r.names[int(r.probs.top1)], float(r.probs.top1conf)
 
 
 def draw(img: np.ndarray, masks, result, finding_ids: list[int]) -> np.ndarray:

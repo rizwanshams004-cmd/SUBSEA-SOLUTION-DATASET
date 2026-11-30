@@ -16,6 +16,8 @@ import subprocess
 import time
 from pathlib import Path
 
+import cv2
+import numpy as np
 from jinja2 import Template
 
 from . import assessment as A
@@ -60,6 +62,11 @@ assessment. {{ flag }}</div>
 {% if s.model_run == 'expert' %}<div class="warn">Findings in this report come from the <b>expert annotations</b>, not from a model: it is a reference
 inspection used to check the assessment rules.</div>{% endif %}
 
+{% if used %}<h3>Models used</h3>
+<table><tr><th>role</th><th>model</th><th>validation</th><th>training data</th><th>note</th></tr>
+{% for m in used %}<tr><td>{{ m.role }}</td><td>{{ m.name }}</td><td class="small">{{ m.validation }}</td><td class="small">{{ m.environment }}</td>
+<td class="small">{{ m.note or '' }}</td></tr>{% endfor %}</table>{% endif %}
+
 {% if rel %}<h3>Detector reliability (validation split, {{ rel.split_scheme }})</h3>
 <table><tr><th>Defect class</th><th>mask AP50-95</th><th>mask AP50</th><th>precision</th><th>recall</th><th>reading</th></tr>
 {% for c, d in rel.rows %}<tr><td>{{ c }}</td><td>{{ '%.3f'|format(d.mask_ap50_95) }}</td><td>{{ '%.3f'|format(d.mask_ap50) }}</td>
@@ -78,6 +85,13 @@ inspection used to check the assessment rules.</div>{% endif %}
 <table><tr><th>Component</th><th>images showing it</th><th>findings on it</th><th>worst condition state</th><th>images in CS4</th></tr>
 {% for c in s.by_component %}<tr><td>{{ c.component }}</td><td>{{ c.images }}</td><td>{{ c.findings }}</td><td>{{ c.worst_state }}</td><td>{{ c.cs4_images }}</td></tr>{% endfor %}</table>
 
+{% if obs %}<h3>Frame-level observations</h3>
+<p class="small">Whole-frame grades from image classifiers (share of keyframes with each label; mean classifier confidence).</p>
+<table><tr><th>model</th><th>label</th><th>keyframes</th><th>mean confidence</th></tr>
+{% for o in obs %}<tr><td>{{ o.model }}</td><td>{{ o.label }}</td><td>{{ o.frames }}</td><td>{{ '%.2f'|format(o.mean_score) }}</td></tr>{% endfor %}</table>
+{% if leak_frames %}<div class="bad"><b>Possible leak</b> flagged on {{ leak_frames }} keyframe(s) by a classifier trained on
+<b>tank</b> releases only: confirm on the video before any action.</div>{% endif %}{% endif %}
+
 <h2 class="pb">3. Maintenance plan</h2>
 <p class="small">Findings grouped by the recommended action (rule numbers refer to section 6). Highest priority first.</p>
 <table><tr><th>rule</th><th>action</th><th>when</th><th>findings</th><th>highest priority</th><th>finding numbers</th></tr>
@@ -94,7 +108,18 @@ inspection used to check the assessment rules.</div>{% endif %}
 <h2 class="pb">5. Evidence</h2>
 <div class="ev">{% for e in evidence %}<figure><img src="{{ e.src }}"><figcaption><b>{{ e.name }}</b> · {{ e.caption }}</figcaption></figure>{% endfor %}</div>
 
-<h2 class="pb">6. Rules used</h2>
+{% if d3 %}<h2 class="pb">6. 3D model and located defects</h2>
+<p>{{ d3.registered }}/{{ d3.keyframes }} keyframes registered · {{ d3.points }} 3D points · reprojection error
+{{ '%.2f'|format(d3.reproj) }} px · reconstruction from {{ d3.enhancement }} keyframes.
+{{ d3.n2d }} 2D findings → <b>{{ d3.n3d }} physical defects</b> ({{ d3.multi }} seen in several keyframes).</p>
+{% if d3.img %}<img src="{{ d3.img }}" style="width:100%;border-radius:1mm">{% endif %}
+<p class="small">View along the main axis of the reconstructed surface (relative units, no metric scale). Grey: reconstructed
+points; colours: points of located defects. The same physical defect seen in several keyframes is counted once here.</p>
+<table><tr><th>defect</th><th>keyframes</th><th>points</th><th>view consistency</th></tr>
+{% for d in d3.rows %}<tr><td>{{ d.defect }}</td><td>{{ d.views }}</td><td>{{ d.points }}</td><td>{{ '–' if d.consistency is none else '%.2f'|format(d.consistency) }}</td></tr>{% endfor %}</table>
+{% endif %}
+
+<h2 class="pb">{{ '7' if d3 else '6' }}. Rules used</h2>
 <table><tr><th>Quantity</th><th>Rule</th></tr>
 <tr><td>Component</td><td>component mask overlapping the finding most (finding dilated by {{ A.DILATE }} px); specific components win over hull plating</td></tr>
 <tr><td>Severity on a component</td><td>share of the component affected: Light &lt; {{ A.SEV_BANDS_COMPONENT_PCT[0] }} %, Moderate ≤ {{ A.SEV_BANDS_COMPONENT_PCT[1] }} %, Heavy above</td></tr>
@@ -107,7 +132,7 @@ inspection used to check the assessment rules.</div>{% endif %}
 <p class="small">Bases name the document that defines the concept (ISO 4628-3 rust grades, ISO 12944 coatings, IMO 2023 biofouling guidelines,
 DNV-RP-B401 cathodic protection, class survey practice). Thresholds and time frames are project rules, not values taken from those documents.</p>
 
-<h2>7. Limitations</h2><ul>
+<h2>{{ '8' if d3 else '7' }}. Limitations</h2><ul>
 <li>Areas are measured in image pixels, not calibrated square metres; severity depends on viewing distance and angle.</li>
 <li>Only surface appearance is assessed: no wall thickness, crack depth or load information.</li>
 <li>Detector accuracy differs strongly by class (section 1); low-confidence findings (⚑) must be confirmed on the video.</li>
@@ -141,6 +166,51 @@ def browser() -> str:
         if Path(b).is_file() or shutil.which(b):
             return b
     raise RuntimeError("no Chrome/Edge found for PDF printing")
+
+
+DEFECT_RGB = {"corrosion": (230, 110, 40), "paint_peel": (240, 200, 60), "marine_growth": (80, 200, 80),
+              "defect": (235, 60, 60), "crack": (200, 60, 230)}
+
+
+def render_3d(recon_dir: Path, out_png: Path) -> bool:
+    """Orthographic view of the sparse model along its smallest principal axis, defect points coloured."""
+    import pycolmap
+    r = json.loads((recon_dir / "recon.json").read_text())
+    if not r.get("models"):
+        return False
+    rec = pycolmap.Reconstruction(str(recon_dir / "sparse" / str(r["models"][0]["id"])))
+    ids = list(rec.points3D.keys())
+    P = np.array([rec.points3D[i].xyz for i in ids])
+    lo, hi = np.percentile(P, 1, 0), np.percentile(P, 99, 0)
+    keep = np.all((P >= lo) & (P <= hi), 1)
+    c = P[keep].mean(0)
+    _, _, vt = np.linalg.svd(P[keep] - c, full_matrices=False)
+    uv = (P - c) @ vt[:2].T
+    W, H = 1400, 700
+    a, b = np.percentile(uv[keep], 1, 0), np.percentile(uv[keep], 99, 0)
+    sc = min((W - 40) / max(b[0] - a[0], 1e-9), (H - 40) / max(b[1] - a[1], 1e-9))
+    xy = ((uv - a) * sc + 20).astype(int)
+    img = np.full((H, W, 3), 250, np.uint8)
+    for (x, y), k in zip(xy, keep):
+        if k and 0 <= x < W and 0 <= y < H:
+            cv2.circle(img, (int(x), H - int(y)), 1, (170, 170, 170), -1)
+    dpath = recon_dir / "defects3d.json"
+    if dpath.is_file():
+        idx = {i: n for n, i in enumerate(ids)}
+        for d in json.loads(dpath.read_text())["defects"]:
+            col = DEFECT_RGB.get(d["class"], (0, 0, 0))[::-1]
+            for pid in d.get("point_ids", []):
+                n = idx.get(pid)
+                if n is not None and keep[n]:
+                    cv2.circle(img, (int(xy[n][0]), H - int(xy[n][1])), 3, col, -1)
+    cams = np.array([im.projection_center() for im in rec.images.values() if im.has_pose])
+    if len(cams):
+        cxy = (((cams - c) @ vt[:2].T - a) * sc + 20).astype(int)
+        for (x, y) in cxy:
+            if 0 <= x < W and 0 <= y < H:
+                cv2.circle(img, (int(x), H - int(y)), 3, (216, 180, 0), -1)
+    cv2.imwrite(str(out_png), img)
+    return True
 
 
 def build(inspection_id: int, db_path: Path = DB.DEFAULT_DB, eval_json: Path | None = None,
@@ -181,10 +251,29 @@ def build(inspection_id: int, db_path: Path = DB.DEFAULT_DB, eval_json: Path | N
                                              (inspection_id,))]
     for m in manifest:
         m["path"] = Path(m["path"]).name
+    used = [dict(r) for r in con.execute("SELECT * FROM model_used WHERE inspection_id=? ORDER BY role", (inspection_id,))]
+    obs = DB.observations(con, inspection_id)
+    leak_frames = sum(o["frames"] for o in obs if o["label"] == "leak")
+    d3 = None
+    rdir = base / "recon"
+    if (rdir / "recon.json").is_file():
+        rj = json.loads((rdir / "recon.json").read_text())
+        if rj.get("models"):
+            m0 = rj["models"][0]
+            loc = json.loads((rdir / "defects3d.json").read_text()) if (rdir / "defects3d.json").is_file() else {}
+            png = base / "recon_view.png"
+            ok = render_3d(rdir, png)
+            d3 = {"registered": m0["registered"], "keyframes": rj["keyframes"], "points": m0["points"],
+                  "reproj": m0["mean_reprojection_error_px"], "enhancement": rj.get("enhancement", "original"),
+                  "n2d": loc.get("findings_2d", 0), "n3d": loc.get("physical_defects", 0),
+                  "multi": loc.get("seen_in_several_views", 0), "img": png.as_uri() if ok else None,
+                  "rows": [dict(r) for r in con.execute("SELECT defect, views, points, consistency FROM defect3d "
+                                                        "WHERE inspection_id=? ORDER BY views DESC, points DESC LIMIT 25",
+                                                        (inspection_id,))]}
     out_html = base / f"report_{inspection_id}.html"
     out_html.parent.mkdir(parents=True, exist_ok=True)
     out_html.write_text(TEMPLATE.render(
-        s=s, rows=rows, plan=plan, cut=max_p3 if len(p3) > max_p3 else 0, evidence=ev, manifest=manifest, rules=RULES, A=A,
+        s=s, rows=rows, plan=plan, used=used, obs=obs, leak_frames=leak_frames, d3=d3, cut=max_p3 if len(p3) > max_p3 else 0, evidence=ev, manifest=manifest, rules=RULES, A=A,
         defects=A.DEFECTS, flag=html.escape(FLAG), lowconf=A.LOW_CONF, nverify=sum(r["verify"] for r in wl),
         rel=reliability(eval_json), generated=time.strftime("%Y-%m-%d %H:%M")), encoding="utf-8")
     pdf = out_html.with_suffix(".pdf")

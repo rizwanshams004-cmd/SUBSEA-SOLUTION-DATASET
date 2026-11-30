@@ -54,6 +54,22 @@ def main():
         say(f"G12 val: box mAP50-95 {r['box']['map50_95']:.3f}, mAP50 {r['box']['map50']:.3f}")
     except Exception as exc:
         print(f"WARNING: G12 failed: {exc!r}", flush=True)
+    say("G5 deployment model: leak classifier trained on ALL tank videos (evaluation = leave-one-video-out, G5)")
+    try:
+        import os
+        full = X.EXT / "G5_leak_full" / "data"
+        src = X.DS / "ext_leak_tank"
+        for p in src.rglob("*.jpg"):
+            if p.parent.parent.name in ("train", "val", "test"):
+                for sp in ("train", "val"):       # val = train here: no model selection is done on it
+                    d = full / sp / p.parent.name / p.name
+                    d.parent.mkdir(parents=True, exist_ok=True)
+                    if not d.exists():
+                        os.link(p, d)
+        X.train("G5_leak_full", full, model="yolo11n-cls.pt", epochs=15, imgsz=224, batch=32,
+                environment="underwater-tank")
+    except Exception as exc:
+        print(f"WARNING: G5 full failed: {exc!r}", flush=True)
     say("ext2 study done")
 
 

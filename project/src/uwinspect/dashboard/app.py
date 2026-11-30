@@ -1035,6 +1035,102 @@ def page_recon():
                f"source {Path(r['video']).parent.name}/{Path(r['video']).name} from {r['start_s']} s")
 
 
+def page_twin():
+    S.hero("Digital twin", "Every defect,", "on the structure.",
+           "Integrated video inspections (`uwinspect inspect-video`) keep their 3D reconstruction and the defects "
+           "located on it. Each pin is one physical defect, merged across all keyframes that saw it; select a pin to "
+           "see the evidence frames and the recommended action. Relative geometry: no metric scale.")
+    import sqlite3
+    from uwinspect.platform import db as DB
+    if not DB.DEFAULT_DB.is_file():
+        st.info("No inspections yet.")
+        return
+    con = sqlite3.connect(f"file:{DB.DEFAULT_DB.as_posix()}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    rows = [dict(r) for r in con.execute(
+        "SELECT i.id, a.name AS asset, i.date FROM inspection i JOIN asset a ON a.id=i.asset_id ORDER BY i.id DESC")]
+    rows = [r for r in rows if (DB.DEFAULT_DB.parent / "inspections" / str(r["id"]) / "recon" / "defects3d.json").is_file()]
+    if not rows:
+        st.info("No inspection with a 3D model yet. Run `uwinspect inspect-video --video ... --asset ... --date ...`.")
+        return
+    labels = [f"#{r['id']} · {r['asset']} · {r['date']}" for r in rows]
+    r = rows[labels.index(st.selectbox("Inspection", labels))]
+    base = DB.DEFAULT_DB.parent / "inspections" / str(r["id"])
+    rj = json.loads((base / "recon" / "recon.json").read_text())
+    loc = json.loads((base / "recon" / "defects3d.json").read_text())
+    m = rj["models"][0]
+    S.kpis([("Keyframes in 3D", f"{m['registered']}/{rj['keyframes']}", f"from {rj.get('enhancement', 'original')} frames"),
+            ("3D points", f"{m['points']:,}", f"reprojection {m['mean_reprojection_error_px']:.2f} px"),
+            ("2D findings", f"{loc['findings_2d']}", "on keyframes"),
+            ("Physical defects", f"{loc['physical_defects']}", f"{loc['seen_in_several_views']} seen in several views")])
+    import plotly.graph_objects as go
+    import pycolmap
+    rec = pycolmap.Reconstruction(str(base / "recon" / "sparse" / str(m["id"])))
+    ids = list(rec.points3D)
+    P = np.array([rec.points3D[i].xyz for i in ids])
+    C = np.array([rec.points3D[i].color for i in ids])
+    lo, hi = np.percentile(P, 1, 0), np.percentile(P, 99, 0)
+    keep = np.all((P >= lo) & (P <= hi), 1)
+    rng = np.random.default_rng(0)
+    pick = np.flatnonzero(keep)
+    pick = rng.choice(pick, min(len(pick), 15000), replace=False)
+    cams = np.array([im.projection_center() for im in sorted(rec.images.values(), key=lambda x: x.name) if im.has_pose])
+    colours = {"corrosion": "#E66E28", "paint_peel": "#F0C83C", "marine_growth": "#50C850", "defect": "#EB3C3C",
+               "crack": "#C83CE6"}
+    pins = []
+    for k, d in enumerate(loc["defects"]):
+        c = np.array(d["centroid"])
+        if np.all((c >= lo) & (c <= hi)):
+            pins.append((k, d))
+    fig = go.Figure([
+        go.Scatter3d(x=P[pick, 0], y=P[pick, 1], z=P[pick, 2], mode="markers", name="structure", hoverinfo="skip",
+                     marker=dict(size=1.5, color=[f"rgb({a},{b},{c})" for a, b, c in C[pick]])),
+        go.Scatter3d(x=cams[:, 0], y=cams[:, 1], z=cams[:, 2], mode="lines", name="ROV path", hoverinfo="skip",
+                     line=dict(color="#00B4D8", width=4))])
+    for cls in colours:
+        sel = [(k, d) for k, d in pins if d["class"] == cls]
+        if sel:
+            xyz = np.array([d["centroid"] for _, d in sel])
+            fig.add_trace(go.Scatter3d(
+                x=xyz[:, 0], y=xyz[:, 1], z=xyz[:, 2], mode="markers", name=cls, customdata=[k for k, _ in sel],
+                text=[f"{cls}: {d['views']} view(s), {d['points']} points" for _, d in sel], hoverinfo="text",
+                marker=dict(size=[6 + 2 * min(d["views"], 8) for _, d in sel], color=colours[cls], symbol="diamond",
+                            line=dict(color="white", width=1))))
+    fig.update_layout(height=600, margin=dict(l=0, r=0, t=0, b=0), paper_bgcolor="rgba(0,0,0,0)",
+                      scene=dict(aspectmode="data", xaxis_visible=False, yaxis_visible=False, zaxis_visible=False),
+                      legend=dict(font=dict(color="#E8EEF6")))
+    ev = st.plotly_chart(fig, use_container_width=True, on_select="rerun", selection_mode="points", key=f"twin{r['id']}")
+    chosen = None
+    try:
+        pts = ev.selection.points if ev and ev.selection else []
+        cd = [p.get("customdata") for p in pts if p.get("customdata") is not None]
+        if cd:
+            chosen = int(cd[0] if not isinstance(cd[0], list) else cd[0][0])
+    except Exception:
+        chosen = None
+    names = [f"#{k} {d['class']} · {d['views']} view(s) · {d['points']} pts" for k, d in pins]
+    if pins:
+        default = [k for k, _ in pins].index(chosen) if chosen in [k for k, _ in pins] else 0
+        k = pins[names.index(st.selectbox("Defect", names, index=default))][0]
+        d = loc["defects"][k]
+        S.eyebrow("01", f"Defect #{k}: {d['class']}")
+        st.caption(f"Seen in {d['views']} keyframe(s); view consistency "
+                   f"{'–' if d['view_consistency'] is None else round(d['view_consistency'], 2)} of the scene size; "
+                   f"max confidence {d['max_confidence']:.2f}.")
+        imgs = sorted({mname for mname, _ in d["members"]})
+        cols = st.columns(3)
+        for i, n in enumerate(imgs[:6]):
+            pth = base / "evidence" / n
+            if pth.is_file():
+                cols[i % 3].image(str(pth), caption=n, use_container_width=True)
+        recs = [dict(x) for x in con.execute(
+            "SELECT DISTINCT r.action, r.timeframe, r.basis FROM finding f JOIN media m ON m.id=f.media_id "
+            "JOIN recommendation r ON r.finding_id=f.id WHERE f.inspection_id=? AND f.defect=? AND m.path LIKE ?",
+            (r["id"], d["class"], f"%{imgs[0]}"))]
+        for x in recs[:3]:
+            st.markdown(f"**Recommended:** {x['action']} *(when: {x['timeframe']}; basis: {x['basis']})*")
+
+
 # =====================================================================================
 pages = st.navigation({
     "Overview": [st.Page(page_overview, title="Overview", icon="🏠", default=True)],
@@ -1050,6 +1146,7 @@ pages = st.navigation({
         st.Page(page_live, title="Live view (virtual ROV)", icon="📡", url_path="live"),
         st.Page(page_inspections, title="Inspection records & reports", icon="🗃️", url_path="inspections"),
         st.Page(page_recon, title="3D reconstruction", icon="🧊", url_path="recon"),
+        st.Page(page_twin, title="Digital twin", icon="🛰️", url_path="twin"),
     ],
     "Models": [
         st.Page(page_models, title="Model comparison", icon="⚖️", url_path="models"),

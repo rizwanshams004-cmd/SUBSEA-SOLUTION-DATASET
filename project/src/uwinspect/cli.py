@@ -132,6 +132,17 @@ def main(argv: list[str] | None = None) -> int:
     prc.add_argument("--seconds", type=float, default=30)
     prc.add_argument("--enhance", choices=["conservative", "conservative_fusion"], default=None)
 
+    piv = sub.add_parser("inspect-video", help="integrated inspection: video -> evidence, all models, DB, 3D, PDF")
+    piv.add_argument("--video", required=True)
+    piv.add_argument("--asset", required=True)
+    piv.add_argument("--date", required=True)
+    piv.add_argument("--start", type=float, default=0)
+    piv.add_argument("--seconds", type=float, default=30)
+    piv.add_argument("--no-3d", action="store_true")
+    piv.add_argument("--recon-enhance", default="conservative", choices=["conservative", "conservative_fusion", "none"])
+    piv.add_argument("--operator", default=None)
+    sub.add_parser("models", help="model registry: roles, validation, which model is used")
+
     pav = sub.add_parser("assess-validate", help="model-based vs expert-mask assessment agreement")
     pav.add_argument("--model", required=True)
     pav.add_argument("--split", default="val", choices=["val", "test"])
@@ -276,6 +287,14 @@ def main(argv: list[str] | None = None) -> int:
         from .recon.sfm import run as recon_run
         r = recon_run(Path(args.video), Path(args.out), args.start, args.seconds, args.enhance)
         print(json.dumps({k: r[k] for k in ("keyframes", "models", "registered_share_largest", "timing_s")}, indent=1))
+    elif args.cmd == "inspect-video":
+        from .platform.pipeline import inspect_video
+        inspect_video(Path(args.video), args.asset, args.date, args.start, args.seconds, not args.no_3d,
+                      None if args.recon_enhance == "none" else args.recon_enhance, args.operator)
+    elif args.cmd == "models":
+        from .platform.models import registry
+        for r in registry():
+            print(f"{'*' if r['selected'] else ' '} {r['role']:13s} {r['name']:28s} {r['headline']}")
     elif args.cmd == "assess-validate":
         from .platform.validate import validate
         r = validate(Path(args.model), args.split, out=Path(args.out))

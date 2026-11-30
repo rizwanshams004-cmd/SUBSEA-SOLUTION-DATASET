@@ -26,9 +26,9 @@ from dataclasses import asdict, dataclass
 import cv2
 import numpy as np
 
-DEFECTS = ("corrosion", "paint_peel", "marine_growth", "defect")
+DEFECTS = ("corrosion", "paint_peel", "marine_growth", "defect", "crack")
 COMPONENTS = ("over_board_valve", "sea_chest_grating", "propeller", "anode", "bilge_keel", "ship_hull")
-DEFECT_CONSEQUENCE = {"defect": 3, "corrosion": 3, "paint_peel": 2, "marine_growth": 1}
+DEFECT_CONSEQUENCE = {"defect": 3, "crack": 3, "corrosion": 3, "paint_peel": 2, "marine_growth": 1}
 COMPONENT_CRITICALITY = {   # consequence if this component fails / is impaired
     "over_board_valve": 3,     # hull opening: watertight integrity
     "sea_chest_grating": 3,    # cooling-water intake: blockage or loss of grating
@@ -133,7 +133,7 @@ def assess_image(image: str, masks: list[tuple[str, np.ndarray, float]]) -> dict
         fs = [f for f in findings if f.component == comp]
         if not fs:
             cs = "CS1"
-        elif any(f.severity == "Heavy" or f.defect == "defect" for f in fs):
+        elif any(f.severity == "Heavy" or f.defect in ("defect", "crack") for f in fs):
             cs = "CS4"
         elif any(f.severity == "Moderate" for f in fs):
             cs = "CS3"

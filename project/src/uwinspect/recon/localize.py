@@ -23,7 +23,7 @@ import numpy as np
 
 MIN_SHARED = 3
 MIN_JACCARD = 0.10
-DEFECT_CLASSES = ("corrosion", "paint_peel", "marine_growth", "defect")
+DEFECT_CLASSES = ("corrosion", "paint_peel", "marine_growth", "defect", "crack")
 
 
 def lift(rec, masks_by_image: dict[str, list[tuple[str, np.ndarray, float]]]) -> list[dict]:

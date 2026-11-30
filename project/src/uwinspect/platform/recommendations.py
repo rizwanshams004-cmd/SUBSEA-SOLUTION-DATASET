@@ -33,6 +33,10 @@ RULES: list[Rule] = [
     # generic structural damage: always a close look first
     Rule("defect", "*", "*", "Close visual inspection by a diver/ROV pass at short range; if damage is confirmed, "
          "notify the classification society and plan repair", "before next voyage", "Class survey"),
+    # cracks: never graded by area alone (length and depth matter, and are not measured from one image)
+    Rule("crack", "*", "*", "Close visual inspection; measure crack length with a scale reference and check for "
+         "growth against earlier inspections; notify the classification society if confirmed in structural "
+         "members", "before next voyage", "Class survey"),
     # corrosion
     Rule("corrosion", "anode", "*", "Assess anode depletion (remaining anode volume); replace anodes that are "
          "largely consumed", "next dry dock", "DNV-RP-B401"),
