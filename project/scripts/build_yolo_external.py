@@ -246,6 +246,27 @@ def build_anode() -> dict:
     return st
 
 
+def build_boxes(name: str, source: str, names: list[str], env: str) -> dict:
+    """Detection dataset from a prepared split whose annotations are YOLO box files."""
+    root = OUT / f"ext_{name}"
+    sp = json.loads((PREP / source / "split.json").read_text())
+    lists = {}
+    for k in ("train", "val", "test"):
+        lists[k] = []
+        for r in sp[k]:
+            img = Path(r["image"])
+            stem = f"{img.parent.parent.name}_{img.stem}"
+            dst = root / "images" / k / f"{stem}{img.suffix.lower()}"
+            link(img, dst)
+            link(Path(r["label"]), root / "labels" / k / f"{stem}.txt")
+            lists[k].append(dst.as_posix())
+        (root / f"{k}.txt").write_text("\n".join(lists[k]) + "\n", encoding="utf-8")
+    _yaml(root / "data.yaml", root, names, {k: str(root / f"{k}.txt") for k in lists})
+    st = {"sources": {source: env}, "splits": {k: len(v) for k, v in lists.items()}, "task": "detect (boxes)"}
+    (root / "provenance.json").write_text(json.dumps(st, indent=2), encoding="utf-8")
+    return st
+
+
 def masks_for(source: str, mask: str) -> dict[int, np.ndarray]:
     if source == "corrosion_vt_cs":
         st = vt_states(mask)
@@ -271,6 +292,7 @@ BUILDERS = {
     "fouling_slof": lambda: build_fouling("slof"),
     "fouling_paint": lambda: build_fouling("paint"),
     "anode": build_anode,
+    "dent_car": lambda: build_boxes("dent_car", "dent_car_zenodo", ["dent"], "in-air (car body panels)"),
 }
 
 if __name__ == "__main__":

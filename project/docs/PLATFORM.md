@@ -118,3 +118,39 @@ original failed while conservative registered 5 keyframes. Mean reprojection err
 throughout. Two segments with few sharp keyframes (19 and 22) fail or almost fail with every version. Five
 segments are indicative, not a significance test. The deep branches (UVE-Net) need the GPU and are to be added
 when it is free.
+
+## One integrated inspection (`uwinspect inspect-video`, `platform/pipeline.py`)
+
+```powershell
+uwinspect models                     # which validated model fills each role, with its validation score
+uwinspect inspect-video --video D:\FYP\data\external\biofouling_mannix\raw\vessel2\2.mkv --asset "Vessel 2 hull" --date 2026-11-30 --start 60 --seconds 30
+```
+Evidence copy (Stage A) → keyframes → **every validated model in the registry** (`platform/models.py`:
+defect/component masks, cracks, anodes, fouling severity, paint quality, leak; a role is skipped until its
+model is validated, and selection among candidates uses validation scores only) → component-aware
+assessment → database (now also frame observations, models used, 3D defects) → 3D reconstruction from
+conservatively enhanced keyframes → defect localisation → PDF. Detection runs on the original keyframes, and
+reconstruction on enhanced ones, as the enhancement studies indicate (`RESULTS_ENHANCEMENT_RELATIONSHIP.md`).
+
+First runs on real ROV footage that the detector never saw in training (Mannix et al. vessels):
+* inspection #3, vessel2/2 (30 s): 35 keyframes, 35/35 in 3D (4,052 points, 0.68 px), 240 s on the CPU.
+  G1 found hull and propeller components but **no defects**. That is an honest domain-shift result: the
+  footage shows a fouled hull from different vessels and cameras than LIACi; the fouling-severity model (G10)
+  is meant for it.
+* inspection #4, vessel1/2 (30 s): 60 marine-growth findings, localised on the 3D model.
+
+## Digital twin viewer (dashboard page "Digital twin")
+
+The 3D model of an integrated inspection with one pin per physical defect (coloured by type, sized by the
+number of keyframes it was seen in). Selecting a pin shows the evidence keyframes and the recommended action.
+
+## Virtual ROV simulator (`acquisition/simulator.py`, dashboard page "Virtual ROV simulator")
+
+A controllable vehicle (surge / sway / heave / yaw, first-order response with drag) flies inside a reconstructed
+scene. The camera view is rendered from the 3D model (z-buffered splats, about 0.07 s per frame) with an
+illustrative underwater light model (red attenuates fastest; not calibrated). Next to it is the **closest real
+keyframe**, so the inspector can fly through the twin and see what the ROV actually filmed there. The panel
+also shows a top-view minimap, telemetry from the vehicle state (`source = "simulator"`), a downloadable pass
+log, and CPU analysis of the closest keyframe. This tests the surface-station controls; it is not a
+hydrodynamic model of the physical ROV (ArduSub SITL via `MavlinkTelemetry` is the route to that). Tested on a
+synthetic COLMAP scene (`tests/test_simulator.py`).

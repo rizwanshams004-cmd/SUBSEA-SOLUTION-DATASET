@@ -4,6 +4,7 @@
 
   G10  biofouling severity SLoF 0/1/2       (Mannix / Bloomfield et al. data, split by VESSEL)
   G11  paint quality 1/2/3                  (same images, same vessel split)
+  G13  dent detector (in-air car panels: the only open dent data; untestable underwater)
   G12  sacrificial-anode detector (ANODE, INESC TEC; split by inspection session, test = later dives)
 Evaluated on VALIDATION only (test once, in the final step). Reported against the majority-class baseline,
 because SLoF0 is 76 % of the training images.
@@ -70,6 +71,14 @@ def main():
                 environment="underwater-tank")
     except Exception as exc:
         print(f"WARNING: G5 full failed: {exc!r}", flush=True)
+    say("G13 dent detector (IN-AIR car body panels; no underwater dent data exists)")
+    try:
+        data = X.DS / "ext_dent_car" / "data.yaml"
+        X.train("G13_dent_det", data, model="yolo11s.pt", epochs=40, imgsz=640, batch=16, environment="in-air (car panels)")
+        r = X.evaluate("G13_dent_det", data, "val")
+        say(f"G13 val: box mAP50-95 {r['box']['map50_95']:.3f}, mAP50 {r['box']['map50']:.3f}")
+    except Exception as exc:
+        print(f"WARNING: G13 failed: {exc!r}", flush=True)
     say("ext2 study done")
 
 

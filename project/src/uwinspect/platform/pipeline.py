@@ -35,7 +35,8 @@ from .run import ModelLabel, ModelMasks, draw
 
 def inspect_video(video: Path, asset: str, date: str, start: float = 0.0, seconds: float = 30.0,
                   reconstruct: bool = True, recon_enhance: str | None = "conservative", operator: str | None = None,
-                  db_path: Path = DB.DEFAULT_DB, report: bool = True, progress=print) -> int:
+                  db_path: Path = DB.DEFAULT_DB, report: bool = True, include_inair: bool = False,
+                  progress=print) -> int:
     t0 = time.time()
     video = Path(video)
     from ..config import PipelineConfig
@@ -58,11 +59,14 @@ def inspect_video(video: Path, asset: str, date: str, start: float = 0.0, second
     kf = sfm.keyframes(video, kdir, start, seconds)
     progress(f"{len(kf)} keyframes")
 
-    roles = {r: M.select(r) for r in ("liaci_seg", "crack_seg", "anode_det", "fouling_cls", "paint_cls", "leak_cls")}
+    role_list = ["liaci_seg", "crack_seg", "anode_det", "fouling_cls", "paint_cls", "leak_cls"]
+    if include_inair:                      # opt-in: models trained only on in-air data
+        role_list.append("dent_det")
+    roles = {r: M.select(r) for r in role_list}
     for m in roles.values():
         if m:
             DB.add_model(con, iid, m)
-    seg_models = [ModelMasks(m.weights) for r, m in roles.items() if m and r in ("liaci_seg", "crack_seg", "anode_det")]
+    seg_models = [ModelMasks(m.weights) for r, m in roles.items() if m and r in ("liaci_seg", "crack_seg", "anode_det", "dent_det")]
     cls_models = {r: ModelLabel(m.weights) for r, m in roles.items() if m and r in ("fouling_cls", "paint_cls", "leak_cls")}
     (base / "evidence").mkdir(parents=True, exist_ok=True)
     masks_by_image = {}

@@ -82,6 +82,8 @@ CANDIDATES = [
     Model("paint_cls", "G11 paint quality", RUNS / "ext" / "G11_paint_quality", "cls", "underwater-real hull surveys"),
     Model("anode_det", "G12 anode", RUNS / "ext" / "G12_anode_det", "det", "underwater-real (sea) + pool",
           "same buoy in train and test sessions: optimistic for new structures"),
+    Model("dent_det", "G13 dent (in-air)", RUNS / "ext" / "G13_dent_det", "det", "in-air car body panels",
+          "in-air training data: underwater accuracy unknown (no underwater dent data exists); opt-in only"),
     Model("corrosion_cs", "G6 corrosion states", RUNS / "ext" / "G6_corrosion_states", "seg", "in-air bridge steel",
           "in-air training data: transfer to underwater images unvalidated"),
 ]

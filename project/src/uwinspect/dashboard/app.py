@@ -1123,12 +1123,96 @@ def page_twin():
             pth = base / "evidence" / n
             if pth.is_file():
                 cols[i % 3].image(str(pth), caption=n, use_container_width=True)
-        recs = [dict(x) for x in con.execute(
-            "SELECT DISTINCT r.action, r.timeframe, r.basis FROM finding f JOIN media m ON m.id=f.media_id "
-            "JOIN recommendation r ON r.finding_id=f.id WHERE f.inspection_id=? AND f.defect=? AND m.path LIKE ?",
-            (r["id"], d["class"], f"%{imgs[0]}"))]
-        for x in recs[:3]:
-            st.markdown(f"**Recommended:** {x['action']} *(when: {x['timeframe']}; basis: {x['basis']})*")
+        member = {mname for mname, _ in d["members"]}
+        rows_ = [dict(x) for x in con.execute(
+            "SELECT m.path, f.component, f.priority, r.action, r.timeframe, r.basis FROM finding f JOIN media m "
+            "ON m.id=f.media_id JOIN recommendation r ON r.finding_id=f.id WHERE f.inspection_id=? AND f.defect=?",
+            (r["id"], d["class"]))]
+        rows_ = [x for x in rows_ if Path(x["path"]).name in member]
+        if rows_:
+            agg = (pd.DataFrame(rows_).groupby(["action", "timeframe", "basis"])
+                   .agg(frames=("path", "nunique"), components=("component", lambda c: ", ".join(sorted(set(c)))),
+                        top_priority=("priority", "min")).reset_index().sort_values(["top_priority", "frames"],
+                                                                                    ascending=[True, False]))
+            st.markdown("**Recommended actions across the frames of this defect** (component assignment can differ "
+                        "between frames; most frames first):")
+            st.dataframe(agg[["top_priority", "action", "timeframe", "basis", "components", "frames"]],
+                         hide_index=True, use_container_width=True)
+
+
+def page_simulator():
+    S.hero("Virtual ROV simulator", "Pilot the ROV,", "inside the digital twin.",
+           "A simple vehicle model (surge, sway, heave, yaw with drag) flies through a reconstructed inspection scene. "
+           "The camera view is rendered from the 3D model with an illustrative underwater light model; next to it is "
+           "the real keyframe recorded closest to the vehicle. Telemetry comes from the simulator state. This tests "
+           "the surface-station controls; it is not a hydrodynamic model of the physical ROV.")
+    from uwinspect.acquisition.simulator import VirtualROV
+    from uwinspect.platform import db as DB
+    scenes = sorted(d for d in (WORKSPACE / "recon").glob("*") if (d / "recon.json").is_file()) + \
+        sorted(d for d in (DB.DEFAULT_DB.parent / "inspections").glob("*/recon") if (d / "recon.json").is_file())
+    scenes = [d for d in scenes if json.loads((d / "recon.json").read_text()).get("models")]
+    if not scenes:
+        st.info("No reconstructed scene yet (`uwinspect reconstruct` or `uwinspect inspect-video`).")
+        return
+    labels = [str(d.relative_to(WORKSPACE)) for d in scenes]
+    scene = scenes[labels.index(st.selectbox("Scene (3D model)", labels))]
+    key = f"rov::{scene}"
+    if key not in st.session_state:
+        with st.spinner("loading the 3D scene…"):
+            st.session_state[key] = VirtualROV(scene)
+            st.session_state[key + "::log"] = []
+    rov = st.session_state[key]
+    log = st.session_state[key + "::log"]
+    c = st.columns([1, 1, 1, 1, 1, 1, 1, 1, 1.2])
+    moves = [("⬆ fwd", {"surge": 1}), ("⬇ back", {"surge": -1}), ("⬅ left", {"sway": -1}), ("➡ right", {"sway": 1}),
+             ("⤒ up", {"heave": -1}), ("⤓ down", {"heave": 1}), ("↺ yaw", {"yaw": -1}), ("↻ yaw", {"yaw": 1})]
+    for i, (lab, cmd) in enumerate(moves):
+        if c[i].button(lab, use_container_width=True):
+            for _ in range(10):                      # 1 s of the command at 10 Hz
+                rov.step(cmd, 0.1)
+                log.append(rov.telemetry())
+    if c[8].button("⏹ stop / reset", use_container_width=True):
+        st.session_state.pop(key)
+        st.rerun()
+    for _ in range(5):                               # let the vehicle coast to rest between commands
+        rov.step({}, 0.1)
+    a, b = st.columns(2)
+    a.image(cv2.cvtColor(rov.render(), cv2.COLOR_BGR2RGB), caption="Simulated camera (rendered from the 3D model)",
+            use_container_width=True)
+    name, dist = rov.nearest_keyframe()
+    real = rov.dir / "images" / name
+    if real.is_file():
+        b.image(str(real), caption=f"Closest recorded keyframe {name} ({dist:.2f} scene units away)", use_container_width=True)
+    m, t = st.columns([1, 2])
+    m.image(cv2.cvtColor(rov.minimap(), cv2.COLOR_BGR2RGB), caption="Top view: structure, recorded path, ROV",
+            use_container_width=True)
+    tel = rov.telemetry()
+    t.markdown(f"**Telemetry (simulator)**  \nTime **{tel['t']:.1f} s** · Depth **{tel['depth_scene_units']:+.2f}** scene units  \n"
+               f"Heading **{tel['heading_deg']:.0f}°** · Speed {tel['speed']:.2f} units/s  \nBattery {tel['battery_pct']:.1f} %")
+    if log:
+        t.download_button("Download the pass log (CSV)", pd.DataFrame(log).to_csv(index=False).encode(),
+                          "virtual_rov_pass.csv")
+    seg = None
+    try:
+        from uwinspect.platform.models import select
+        seg = select("liaci_seg")
+    except Exception:
+        pass
+    if seg and real.is_file() and t.button("🔎 Analyse the closest keyframe (CPU)"):
+        from uwinspect.platform.assessment import assess_image
+        from uwinspect.platform.recommendations import recommend
+        from uwinspect.platform.run import ModelMasks, draw
+        img = cv2.imread(str(real))
+        with st.spinner(f"running {seg.name} on the CPU…"):
+            masks = ModelMasks(seg.weights, threads=2)(img)
+            res = assess_image(name, masks)
+        st.image(cv2.cvtColor(draw(img, masks, res, list(range(1, len(res["findings"]) + 1))), cv2.COLOR_BGR2RGB),
+                 use_container_width=True)
+        if res["findings"]:
+            st.dataframe(pd.DataFrame([{**f.row(), "action": recommend(f)["action"]} for f in res["findings"]])
+                         [["defect", "component", "severity", "priority", "confidence", "action"]], hide_index=True)
+        else:
+            st.info("No inspection findings on this keyframe.")
 
 
 # =====================================================================================
@@ -1144,6 +1228,7 @@ pages = st.navigation({
         st.Page(page_findings, title="Findings & risk register", icon="🛑", url_path="findings"),
         st.Page(page_detection, title="Image view", icon="🎯", url_path="detection"),
         st.Page(page_live, title="Live view (virtual ROV)", icon="📡", url_path="live"),
+        st.Page(page_simulator, title="Virtual ROV simulator", icon="🕹️", url_path="simulator"),
         st.Page(page_inspections, title="Inspection records & reports", icon="🗃️", url_path="inspections"),
         st.Page(page_recon, title="3D reconstruction", icon="🧊", url_path="recon"),
         st.Page(page_twin, title="Digital twin", icon="🛰️", url_path="twin"),

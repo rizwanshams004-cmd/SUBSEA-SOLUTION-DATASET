@@ -37,6 +37,8 @@ RULES: list[Rule] = [
     Rule("crack", "*", "*", "Close visual inspection; measure crack length with a scale reference and check for "
          "growth against earlier inspections; notify the classification society if confirmed in structural "
          "members", "before next voyage", "Class survey"),
+    Rule("dent", "*", "*", "Measure dent depth and extent against a straight edge (diver) or by laser profile; "
+         "assess against the class society's permanent-set limits", "next in-water survey", "Class survey"),
     # corrosion
     Rule("corrosion", "anode", "*", "Assess anode depletion (remaining anode volume); replace anodes that are "
          "largely consumed", "next dry dock", "DNV-RP-B401"),

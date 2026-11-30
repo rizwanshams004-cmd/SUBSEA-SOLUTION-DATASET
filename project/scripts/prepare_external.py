@@ -119,6 +119,12 @@ def r_biofouling_mannix():
     return sorted(out, key=lambda t: t[0].name)
 
 
+def r_dent_car_zenodo():
+    root = next((EXT / "dent_car_zenodo/raw/minor-dent-detection-dataset-v1.0").glob("*"))
+    return [(i, l, "yolo_box", None, None) for sp in ("train", "valid", "test")
+            for i, l in _pair(root / sp / "images", root / sp / "labels", ".txt")]
+
+
 READERS = {
     "uwcrack_zenodo": (r_uwcrack_zenodo, "crack", "underwater-real"),
     "uwcrack_teng": (r_uwcrack_teng, "crack", "underwater-real (mostly clear water / tank)"),
@@ -127,6 +133,7 @@ READERS = {
     "corrosion_vt_cs": (r_corrosion_vt_cs, "corrosion+condition-state", "in-air (bridge steel)"),
     "corrosion_ostrava": (r_corrosion_ostrava, "corrosion", "in-air (industrial)"),
     "biofouling_mannix": (r_biofouling_mannix, "biofouling severity + paint quality", "underwater-real (in-water hull surveys)"),
+    "dent_car_zenodo": (r_dent_car_zenodo, "deformation (dent)", "in-air (car body panels)"),
     "hull_corrosion_mavecodd": (r_hull_corrosion_mavecodd, "corrosion (ship hull)", "in-air (dry dock)"),
 }
 CRACK_SETS = ["uwcrack_zenodo", "uwcrack_teng", "uwcrack_roboflow_tinted"]
