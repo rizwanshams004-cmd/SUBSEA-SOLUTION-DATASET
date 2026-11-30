@@ -102,7 +102,7 @@ inspection used to check the assessment rules.</div>{% endif %}
 <p class="small">All P1 and P2 findings{% if cut %} (P3: first {{ cut }} shown; full list in inspection.json){% endif %}. F-numbers match the labels on the evidence images; ⚑ = low confidence, confirm on the video.</p>
 <table><tr><th>F</th><th>priority (score)</th><th>defect</th><th>component</th><th>severity</th><th>conf.</th><th>image</th><th>rule</th></tr>
 {% for r in rows %}<tr><td>F{{ r.id }}</td><td class="{{ r.priority }}">{{ r.priority }} ({{ r.risk_score }})</td><td>{{ r.defect }}</td>
-<td>{{ r.component }}</td><td>{{ r.severity }}{% if r.component_pct and r.component != 'ship_hull' %} <span class="small">({{ '%.0f'|format(r.component_pct) }} % of it)</span>{% endif %}</td>
+<td>{{ r.component }}</td><td>{{ r.severity }}{% if r.component_pct and r.component != 'ship_hull' %} <span class="small">({{ '%.0f'|format(r.component_pct) }} % of it)</span>{% endif %}{% if r.cs_estimate %}<br><span class="small">state est.: {{ r.cs_estimate }} (in-air model)</span>{% endif %}{% if r.source and r.source != 'model' %}<br><span class="small">{{ r.source }}</span>{% endif %}</td>
 <td>{{ '%.2f'|format(r.confidence) }}{% if r.verify %} ⚑{% endif %}</td><td class="mono">{{ r.image }}</td><td>R{{ r.rule }}</td></tr>{% endfor %}</table>
 
 <h2 class="pb">5. Evidence</h2>

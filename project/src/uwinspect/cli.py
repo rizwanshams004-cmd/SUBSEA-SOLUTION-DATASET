@@ -142,6 +142,10 @@ def main(argv: list[str] | None = None) -> int:
     piv.add_argument("--recon-enhance", default="conservative", choices=["conservative", "conservative_fusion", "none"])
     piv.add_argument("--operator", default=None)
     piv.add_argument("--include-inair-models", action="store_true", help="also run models trained only on in-air data (dents)")
+    piv.add_argument("--corrosion-ensemble", action="store_true",
+                     help="EXPERIMENTAL: add the YOLO26 LIACi corrosion detector (Bulnes Jimenez et al.) as a second opinion")
+    piv.add_argument("--corrosion-states", action="store_true",
+                     help="EXPERIMENTAL: in-air DeepLabV3+ condition state (fair/poor/severe) inside detected corrosion")
     sub.add_parser("models", help="model registry: roles, validation, which model is used")
 
     pav = sub.add_parser("assess-validate", help="model-based vs expert-mask assessment agreement")
@@ -292,7 +296,8 @@ def main(argv: list[str] | None = None) -> int:
         from .platform.pipeline import inspect_video
         inspect_video(Path(args.video), args.asset, args.date, args.start, args.seconds, not args.no_3d,
                       None if args.recon_enhance == "none" else args.recon_enhance, args.operator,
-                      include_inair=args.include_inair_models)
+                      include_inair=args.include_inair_models, corrosion_ensemble=args.corrosion_ensemble,
+                      corrosion_states=args.corrosion_states)
     elif args.cmd == "models":
         from .platform.models import registry
         for r in registry():

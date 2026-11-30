@@ -80,6 +80,10 @@ def connect(path: Path | str = DEFAULT_DB) -> sqlite3.Connection:
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SCHEMA)
+    cols = {r[1] for r in con.execute("PRAGMA table_info(finding)")}
+    for col, typ in (("source", "TEXT"), ("cs_estimate", "TEXT")):   # added 30 Nov 2026 (external corrosion models)
+        if col not in cols:
+            con.execute(f"ALTER TABLE finding ADD COLUMN {col} {typ}")
     con.execute("INSERT OR IGNORE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
     con.commit()
     return con

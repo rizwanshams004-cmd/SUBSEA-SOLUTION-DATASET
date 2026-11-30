@@ -63,6 +63,8 @@ $Studies = @(
     @{ Name = "ext2 study"; Match = "run_ext2_study\.py"; Log = (Join-Path $LogDir "ext2_study.log"); Done = "^=== ext2 study done";
        Cmd = "`"$Python`" scripts\run_ext2_study.py"; SelfWaits = $true }
 )
+$PauseFlag = Join-Path $LogDir "PAUSE_TRAINING"    # present = do not (re)start any GPU training study
+if (Test-Path $PauseFlag) { Note "training paused ($PauseFlag exists): no study restarted"; exit 0 }
 $blocked = $false
 foreach ($s in $Studies) {
     if ($blocked -and -not $s.SelfWaits) { exit 0 }

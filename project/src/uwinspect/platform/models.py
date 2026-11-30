@@ -114,10 +114,26 @@ def select(role: str) -> Model | None:
     return max(c, key=_score) if c else None
 
 
+EXTERNAL = [   # integrated external models (docs/CORROSION_MODELS.md); opt-in, EXPERIMENTAL
+    {"role": "corrosion_yolo26", "name": "YOLO26-M LIACi (Bulnes Jimenez et al. 2026, CC BY-NC 4.0)",
+     "headline": "reproduced their OOF mAP50 0.1665; our test box AP50 0.148 but scene overlap with its training folds",
+     "environment": "underwater LIACi (env yolo26_845, Ultralytics 8.4.5)", "flag": "--corrosion-ensemble"},
+    {"role": "corrosion_states_vt", "name": "DeepLabV3+ L2 (Bianchi & Hebdon 2022, CC0)",
+     "headline": "reproduced F1 88.2 % (published 86.67 %) in air; underwater pixel IoU 0.086 (val)",
+     "environment": "IN-AIR bridge steel", "flag": "--corrosion-states"},
+]
+
+
 def registry() -> list[dict]:
     out = []
     for m in CANDIDATES:
         out.append({"role": m.role, "name": m.name, "available": m.available, "validated": m.validated,
                     "headline": m.headline() if m.available else "not trained yet", "environment": m.environment,
                     "note": m.note, "selected": (select(m.role) or Model("", "", Path("."), "", "")).run == m.run})
+    from .corrosion_ext import available
+    av = available()
+    for e in EXTERNAL:
+        ok = av["yolo26"] if e["role"] == "corrosion_yolo26" else av["vt_states"]
+        out.append({"role": e["role"], "name": e["name"], "available": ok, "validated": False, "headline": e["headline"],
+                    "environment": e["environment"], "note": f"experimental, opt-in ({e['flag']})", "selected": False})
     return out

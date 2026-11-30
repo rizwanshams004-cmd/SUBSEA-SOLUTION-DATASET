@@ -1215,6 +1215,51 @@ def page_simulator():
             st.info("No inspection findings on this keyframe.")
 
 
+def page_corrosion_models():
+    S.hero("Corrosion models", "Published models,", "independently checked.",
+           "Existing trained corrosion models from research repositories: their published results reproduced with the "
+           "authors' own code and data, then every model evaluated on the same leakage-checked underwater LIACi images "
+           "as our own detector. In-air and underwater models are kept apart; contaminated scores are flagged.")
+    bench = WORKSPACE / "benchmarks" / "corrosion"
+    rep = Path(r"D:\FYP\external_models\_repro")
+    S.eyebrow("01", "Reproduction of published results")
+    rows = []
+    for f, label in (("vt_deeplab_reproduction.json", "Bianchi & Hebdon DeepLabV3+ (VT, in-air)"),
+                     ("ostrava_reproduction.json", "Fric UNet++ (Ostrava, in-air)"),
+                     ("vt_yolo_reproduction.json", "TheShreyanshiDwivedi YOLO26m-seg (VT, in-air)"),
+                     ("uwnriqa_reproduction.json", "uw_nriqa YOLOv8n-seg (LIACi official split)")):
+        if (rep / f).is_file():
+            for k, v in json.loads((rep / f).read_text()).items():
+                rows.append({"source": label, "checkpoint": k, **{kk: (round(vv, 4) if isinstance(vv, float) else vv)
+                                                                  for kk, vv in v.items() if not isinstance(vv, (dict, list))}})
+    if rows:
+        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    st.caption("YOLO26 LIACi (Bulnes Jimenez et al.): their evaluator on their released predictions gives out-of-fold "
+               "mAP50 0.1665 (published 0.167); their checkpoints reproduce 22/22 released confident detections under "
+               "Ultralytics 8.4.5.")
+    for split, title in (("val", "02 · Underwater benchmark: grouped validation (model selection)"),):
+        md = bench / f"results_{split}.md"
+        if md.is_file():
+            S.eyebrow("02", "Underwater benchmark, grouped validation (239 images)")
+            st.markdown(md.read_text(encoding="utf-8").split("\n", 2)[2])
+    tj = bench / "results_test.json"
+    if tj.is_file():
+        S.eyebrow("03", "Grouped test split, evaluated once")
+        t = json.loads(tj.read_text())
+        st.dataframe(pd.DataFrame([{"model": m, "box AP50": (v.get("box") or {}).get("ap50"),
+                                    "instance AP50": (v.get("instance") or {}).get("ap50"), "pixel IoU": v["pixel"]["iou"],
+                                    "region recall": v["region"]["recall"], "FP regions / image": v["region"]["fp_regions_per_image"],
+                                    "box F1 @ val threshold": (v.get("box_at_val_threshold") or {}).get("f1")}
+                                   for m, v in t.items()]).round(3), hide_index=True, use_container_width=True)
+        st.warning("uw_nriqa models were trained on the official LIACi split (232 of these 251 test images); YOLO26 fold "
+                   "models were trained on frames of 248 / 251 of these images' scene groups. Their scores here are NOT "
+                   "leak-free. Only G1 and the in-air models are evaluated on unseen scenes.", icon="⚠️")
+    for f, cap in (("comparison_val.jpg", "Expert corrosion (green) vs each model (red), images picked from expert labels only"),
+                   ("failures_val.jpg", "Failure cases: each model's image with the most missed expert instances")):
+        if (bench / "visuals" / f).is_file():
+            st.image(str(bench / "visuals" / f), caption=cap, use_container_width=True)
+
+
 # =====================================================================================
 pages = st.navigation({
     "Overview": [st.Page(page_overview, title="Overview", icon="🏠", default=True)],
@@ -1235,6 +1280,7 @@ pages = st.navigation({
     ],
     "Models": [
         st.Page(page_models, title="Model comparison", icon="⚖️", url_path="models"),
+        st.Page(page_corrosion_models, title="Corrosion models (external)", icon="🧪", url_path="corrosion-models"),
         st.Page(page_training, title="Training (live)", icon="📈", url_path="training"),
     ],
     "Data & results": [
